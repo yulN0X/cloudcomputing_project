@@ -43,3 +43,6 @@ paper/*.fdb_latexmk
 # Credentials & local env
 .env
 kaggle.json
+
+PENJELASAN_TAHAPAN.md
+KAGGLE_GUIDE.md
