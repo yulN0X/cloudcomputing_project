@@ -1,0 +1,324 @@
+{
+  "tasks": {
+    "object_detection": {
+      "display_name": "Object Detection (Pascal VOC 2012)",
+      "model_name": "SSDLite320-MobileNetV3 / Faster R-CNN",
+      "dataset_citation": "Everingham et al. (2015), Pascal VOC 2012",
+      "is_generalization_task": false,
+      "steps_per_epoch": 150,
+      "epochs": 8,
+      "epoch_start_connect_ms": {
+        "step1_mean": 1850.0,
+        "step1_std": 210.0,
+        "step2_mean": 340.0,
+        "step2_std": 55.0
+      },
+      "checkpoint_write_ms": 2200.0,
+      "checkpoint_write_std_ms": 180.0,
+      "checkpoint_read_ms": 1150.0,
+      "checkpoint_read_std_ms": 110.0,
+      "cache_budgets_mb": {
+        "tight": 280.0,
+        "medium": 455.0,
+        "generous": 800.0
+      },
+      "stages": [
+        {
+          "name": "annotation_parse",
+          "category": "metadata",
+          "mean_ms": 1.6,
+          "std_ms": 0.3,
+          "save_ms": 1.4,
+          "load_ms": 1.2,
+          "size_mb": 28.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "image_decode_resize",
+          "category": "io_decode",
+          "mean_ms": 42.0,
+          "std_ms": 4.5,
+          "save_ms": 11.0,
+          "load_ms": 5.5,
+          "size_mb": 260.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "bbox_geom_augment",
+          "category": "preprocess",
+          "mean_ms": 24.5,
+          "std_ms": 3.0,
+          "save_ms": 7.5,
+          "load_ms": 4.2,
+          "size_mb": 190.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "detector_forward_backward",
+          "category": "model_compute",
+          "mean_ms": 88.0,
+          "std_ms": 6.5,
+          "save_ms": 0.0,
+          "load_ms": 0.0,
+          "size_mb": 0.0,
+          "reusable": false,
+          "is_model_compute": true
+        },
+        {
+          "name": "lr_log_update",
+          "category": "bookkeeping",
+          "mean_ms": 0.7,
+          "std_ms": 0.15,
+          "save_ms": 0.9,
+          "load_ms": 0.8,
+          "size_mb": 12.0,
+          "reusable": true,
+          "is_model_compute": false
+        }
+      ]
+    },
+    "semantic_segmentation": {
+      "display_name": "Semantic Segmentation (Pascal VOC 2012)",
+      "model_name": "DeepLabV3-MobileNetV3",
+      "dataset_citation": "Everingham et al. (2015), Pascal VOC 2012",
+      "is_generalization_task": false,
+      "steps_per_epoch": 140,
+      "epochs": 8,
+      "epoch_start_connect_ms": {
+        "step1_mean": 2050.0,
+        "step1_std": 240.0,
+        "step2_mean": 390.0,
+        "step2_std": 65.0
+      },
+      "checkpoint_write_ms": 2650.0,
+      "checkpoint_write_std_ms": 210.0,
+      "checkpoint_read_ms": 1350.0,
+      "checkpoint_read_std_ms": 120.0,
+      "cache_budgets_mb": {
+        "tight": 340.0,
+        "medium": 550.0,
+        "generous": 950.0
+      },
+      "stages": [
+        {
+          "name": "class_id_remap",
+          "category": "metadata",
+          "mean_ms": 1.9,
+          "std_ms": 0.35,
+          "save_ms": 1.8,
+          "load_ms": 1.5,
+          "size_mb": 34.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "image_mask_decode_align",
+          "category": "io_decode",
+          "mean_ms": 48.0,
+          "std_ms": 5.2,
+          "save_ms": 13.5,
+          "load_ms": 6.8,
+          "size_mb": 310.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "dense_spatial_augment",
+          "category": "preprocess",
+          "mean_ms": 29.0,
+          "std_ms": 3.4,
+          "save_ms": 9.2,
+          "load_ms": 5.0,
+          "size_mb": 230.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "pixel_decoder_backward",
+          "category": "model_compute",
+          "mean_ms": 118.0,
+          "std_ms": 8.0,
+          "save_ms": 0.0,
+          "load_ms": 0.0,
+          "size_mb": 0.0,
+          "reusable": false,
+          "is_model_compute": true
+        },
+        {
+          "name": "batch_iou_log",
+          "category": "bookkeeping",
+          "mean_ms": 1.1,
+          "std_ms": 0.2,
+          "save_ms": 1.1,
+          "load_ms": 0.9,
+          "size_mb": 16.0,
+          "reusable": true,
+          "is_model_compute": false
+        }
+      ]
+    },
+    "audio_transcription": {
+      "display_name": "Audio Transcription / ASR (LibriSpeech)",
+      "model_name": "Conformer-CTC / Wav2Vec2-Base",
+      "dataset_citation": "Panayotov et al. (2015), LibriSpeech",
+      "is_generalization_task": false,
+      "steps_per_epoch": 160,
+      "epochs": 8,
+      "epoch_start_connect_ms": {
+        "step1_mean": 1680.0,
+        "step1_std": 190.0,
+        "step2_mean": 310.0,
+        "step2_std": 50.0
+      },
+      "checkpoint_write_ms": 2450.0,
+      "checkpoint_write_std_ms": 195.0,
+      "checkpoint_read_ms": 1220.0,
+      "checkpoint_read_std_ms": 115.0,
+      "cache_budgets_mb": {
+        "tight": 240.0,
+        "medium": 425.0,
+        "generous": 760.0
+      },
+      "stages": [
+        {
+          "name": "transcript_tokenize",
+          "category": "metadata",
+          "mean_ms": 1.2,
+          "std_ms": 0.25,
+          "save_ms": 1.1,
+          "load_ms": 0.9,
+          "size_mb": 20.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "audio_decode_resample",
+          "category": "io_decode",
+          "mean_ms": 34.0,
+          "std_ms": 3.8,
+          "save_ms": 10.5,
+          "load_ms": 5.2,
+          "size_mb": 240.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "mel_spectrogram_extract",
+          "category": "feature_extract",
+          "mean_ms": 51.0,
+          "std_ms": 5.5,
+          "save_ms": 8.0,
+          "load_ms": 3.8,
+          "size_mb": 175.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "ctc_encoder_backward",
+          "category": "model_compute",
+          "mean_ms": 96.0,
+          "std_ms": 7.2,
+          "save_ms": 0.0,
+          "load_ms": 0.0,
+          "size_mb": 0.0,
+          "reusable": false,
+          "is_model_compute": true
+        },
+        {
+          "name": "grad_norm_log",
+          "category": "bookkeeping",
+          "mean_ms": 0.8,
+          "std_ms": 0.15,
+          "save_ms": 0.9,
+          "load_ms": 0.8,
+          "size_mb": 10.0,
+          "reusable": true,
+          "is_model_compute": false
+        }
+      ]
+    },
+    "tabular_generalization": {
+      "display_name": "Tabular Sequence Pipeline (Generalization Probe)",
+      "model_name": "Temporal-MLP / TabNet-Lite",
+      "dataset_citation": "Suleimenova et al. (2026), MIMIC-IV-style pipeline",
+      "is_generalization_task": true,
+      "steps_per_epoch": 150,
+      "epochs": 8,
+      "epoch_start_connect_ms": {
+        "step1_mean": 1520.0,
+        "step1_std": 175.0,
+        "step2_mean": 265.0,
+        "step2_std": 45.0
+      },
+      "checkpoint_write_ms": 1650.0,
+      "checkpoint_write_std_ms": 140.0,
+      "checkpoint_read_ms": 880.0,
+      "checkpoint_read_std_ms": 85.0,
+      "cache_budgets_mb": {
+        "tight": 200.0,
+        "medium": 315.0,
+        "generous": 600.0
+      },
+      "stages": [
+        {
+          "name": "schema_cast_check",
+          "category": "metadata",
+          "mean_ms": 0.9,
+          "std_ms": 0.2,
+          "save_ms": 1.0,
+          "load_ms": 0.8,
+          "size_mb": 18.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "missing_impute_window_agg",
+          "category": "feature_extract",
+          "mean_ms": 39.0,
+          "std_ms": 4.0,
+          "save_ms": 7.5,
+          "load_ms": 3.5,
+          "size_mb": 165.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "feature_cross_scale",
+          "category": "preprocess",
+          "mean_ms": 21.5,
+          "std_ms": 2.4,
+          "save_ms": 6.2,
+          "load_ms": 3.2,
+          "size_mb": 140.0,
+          "reusable": true,
+          "is_model_compute": false
+        },
+        {
+          "name": "mlp_forward_backward",
+          "category": "model_compute",
+          "mean_ms": 48.0,
+          "std_ms": 4.2,
+          "save_ms": 0.0,
+          "load_ms": 0.0,
+          "size_mb": 0.0,
+          "reusable": false,
+          "is_model_compute": true
+        },
+        {
+          "name": "metric_flush",
+          "category": "bookkeeping",
+          "mean_ms": 0.6,
+          "std_ms": 0.12,
+          "save_ms": 0.8,
+          "load_ms": 0.7,
+          "size_mb": 8.0,
+          "reusable": true,
+          "is_model_compute": false
+        }
+      ]
+    }
+  }
+}

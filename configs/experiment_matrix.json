@@ -1,0 +1,43 @@
+{
+  "seeds": [11, 22, 33, 44, 55, 66, 77, 88, 99, 110],
+  "default_budget_tier": "medium",
+  "budget_tiers": ["tight", "medium", "generous"],
+  "failure_regimes": {
+    "moderate": {
+      "label": "Moderate Failure (MTBF 45s)",
+      "mean_interarrival_s": 45.0,
+      "restart_overhead_ms": 850.0,
+      "reconnect_on_restart_ratio": 0.65
+    },
+    "high_preemption": {
+      "label": "High Preemption (MTBF 22s)",
+      "mean_interarrival_s": 22.0,
+      "restart_overhead_ms": 950.0,
+      "reconnect_on_restart_ratio": 0.75
+    }
+  },
+  "engine_hyperparameters": {
+    "warmup_steps_per_epoch": 2,
+    "mad_kappa": 3.5,
+    "min_relative_stage_share": 0.06,
+    "min_absolute_stage_ms": 8.0,
+    "knapsack_step_mb": 5.0,
+    "drift_reopt_threshold": 0.15,
+    "prior_failure_rate_per_s": 0.025,
+    "prior_weight_s": 20.0,
+    "ewma_alpha": 0.30,
+    "min_ckpt_overhead_multiple": 1.5,
+    "profile_warmup_steps": 4
+  },
+  "policies": [
+    "epoch_no_cache",
+    "static_young_no_cache",
+    "naive_cache_all",
+    "dynamic_stage_aware"
+  ],
+  "ablations": [
+    "ablation_no_warmup_isolator",
+    "ablation_no_fast_filter",
+    "ablation_static_ckpt_interval"
+  ]
+}

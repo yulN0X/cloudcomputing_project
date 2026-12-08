@@ -1,0 +1,406 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Dynamic Stage-Aware Caching and Checkpointing for Cloud Machine Learning Training}
+
+\author{
+\IEEEauthorblockN{Fauzul Azim Gustiar, Rahardian Putra, Rafi Satrio Pratama, Arya Avani Az Azhar}
+\IEEEauthorblockA{\textit{Department of Statistics, Institut Teknologi Sepuluh Nopember}\\
+Surabaya, Indonesia\\
+Email: aryavnzh10@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Cloud machine learning (ML) training workloads face preemption and hardware failures alongside input-pipeline bottlenecks across heterogeneous tasks. Naive caching wastes scarce memory on fast metadata steps, while static checkpoint formulas miscalibrate recovery intervals when selective caching alters effective step durations or when epoch-start connection spikes distort latency measurements. We examine whether a task-agnostic, dynamic stage-aware framework can isolate epoch-start connection overhead, filter out lightweight operations, and jointly optimize stage caching and checkpoint intervals across diverse ML pipelines. Our three-layer architecture combines a median absolute deviation (MAD) warm-up isolator, rule-based fast rejection, a 0-1 knapsack dynamic programming (DP) cache selector, and an online Bayesian renewal-reward checkpoint scheduler. We evaluate the framework using a paired-seed discrete-event simulator grounded in measured stage profiles across four workloads: Pascal VOC 2012 object detection, Pascal VOC 2012 semantic segmentation, LibriSpeech automatic speech recognition (ASR), and a tabular sequence generalization probe, accompanied by an executable PyTorch adapter. Across ten random seeds, our method reduces mean completion time by 24.87\% to 38.79\% under moderate failures and 45.59\% to 54.96\% under high preemption relative to epoch-level checkpointing, while outperforming naive all-stage caching by 6.78\% to 12.10\%. Isolating expensive pipeline stages and epoch-start connection delays yields consistent gains across heterogeneous cloud training workloads without task-specific rules.
+\end{abstract}
+
+\begin{IEEEkeywords}
+checkpointing, selective caching, dynamic programming, fault tolerance, cloud machine learning
+\end{IEEEkeywords}
+
+\section{Introduction}
+Cloud computing clusters frequently execute deep neural network (DNN) training on preemptible or spot virtual machines (VMs) to control compute costs \cite{cho2024spot,kong2026spot}. When an instance is reclaimed or crashes, the training job loses all optimizer progress accumulated since its last durable checkpoint and must replay unpersisted steps while reinitializing data-loading workers. Classical analytical models by Young \cite{young1974first} and Daly \cite{daly2006higher} select a periodic checkpoint interval that balances checkpoint write cost against expected lost compute. Recent work extends these models to distributed GPU datacenters, spot instances, and non-memoryless failure distributions \cite{bautista2024survey,benoit2024nonmemoryless,ye2024scheduling}.
+
+Checkpoint scheduling alone, however, treats each training step as an indivisible unit of work. Modern ML pipelines consist of distinct stages: cloud storage handshakes, metadata parsing, raw media decoding, data augmentation, forward-backward model computation, and metric logging \cite{zhao2023goldminer,wei2023fastensor,robroek2025tensorsocket}. In object detection, semantic segmentation, and automatic speech recognition (ASR), input decoding and transformation frequently rival or exceed model gradient computation \cite{zhao2024vision,kheddar2023asr}. Conversely, metadata parsing and scalar logging take roughly 1\,ms per step. Caching every reusable stage blindly wastes limited high-speed cache capacity and introduces serialization overhead, whereas caching no stages forces expensive input transformations to repeat after every epoch and every failure restart.
+
+A second practical complication occurs at the start of every training epoch. Opening remote object-store buckets, spawning worker processes, and warming accelerator contexts produce sharp latency spikes during the opening steps of an epoch. If a runtime profiler includes those transient connection spikes in per-stage latency averages, two errors follow: fast initial metadata stages appear artificially slow and steal cache space, and inflated step-time estimates distort checkpoint interval calculations.
+
+This paper addresses the following research question: \textit{How can a single task-agnostic control engine identify long reusable stages, reject short operations, isolate epoch-start connection overhead, and dynamically co-optimize stage caching and checkpoint intervals across heterogeneous cloud ML workloads?}
+
+Our contributions are fourfold:
+\begin{enumerate}
+    \item \textbf{Epoch-Start Connection Isolation:} We separate transient connection handshakes from steady-state stage durations via a warm-up guard and Median Absolute Deviation (MAD) spike filter, preventing false bottleneck attribution.
+    \item \textbf{Hybrid Rule-Based and Dynamic Optimization:} We combine deterministic \textit{if-else} stage rejection with a 0-1 knapsack dynamic programming (DP) cache allocator and an online Bayesian renewal-reward checkpoint scheduler that adapts to observed failure rates and cache-accelerated step durations.
+    \item \textbf{Task-Agnostic Generalization:} We validate the same unmodified engine on three core workloads---object detection, semantic segmentation, and audio transcription---plus an unseen tabular sequence pipeline to verify cross-domain robustness.
+    \item \textbf{Reproducible Evaluation Suite:} We release an open, zero-dependency discrete-event simulator paired with a PyTorch execution adapter, evaluating four policies and three ablations over ten paired random seeds.
+\end{enumerate}
+
+\section{Related Work}
+
+\subsection{Fault-Tolerant Checkpointing and Dynamic Intervals}
+Analytical checkpoint placement traces back to Young's first-order approximation \cite{young1974first} and Daly's higher-order renewal model \cite{daly2006higher}. Bautista-Gomez et al. \cite{bautista2024survey} survey modern extensions and show that Young/Daly assumptions break down when failure rates shift or when state persistence overlaps execution. Beno{\^{\i}}t et al. \cite{benoit2024nonmemoryless} formalize checkpoint intervals under non-memoryless failure hazards, while Ezhilchelvan and Mitrani \cite{ezhilchelvan2024different} derive differentiated checkpoint policies for heterogeneous task classes. In distributed stream and cloud settings, Sun et al. \cite{sun2025stream} adapt checkpoint intervals online, and Krishnan and Durairaj \cite{krishnan2024dynamic} apply dynamic optimization to resource-efficient fault-tolerant cloud scheduling.
+
+For DNN training specifically, recent systems reduce checkpoint write overhead and recovery latency. SWIFT \cite{zhong2024swift} accelerates recovery via decoupled in-memory replicas and asynchronous persistence, whereas Checkflow \cite{liu2025checkflow} pipelines state serialization to minimize GPU stalls. Jin et al. \cite{jin2023delta} compress snapshots through delta quantization, and Li et al. \cite{li2025convergence} tie checkpoint frequency to training convergence curves. On preemptible cloud clusters, Cho et al. \cite{cho2024spot} coordinate multi-level checkpointing across spot VMs, Kong et al. \cite{kong2026spot} schedule fine-tuning jobs using spot market predictions, France-Pillois et al. \cite{francepillois2026migration} provide architecture-agnostic state migration, and Tsai et al. \cite{tsai2026activation} co-optimize activation checkpointing with pipeline parallelism. While these advances cut model-state persistence cost, they assume static input-pipeline timing and do not co-select which preprocessing stages should be retained.
+
+\subsection{Input-Pipeline Caching and Preprocessing Bottlenecks}
+As accelerators grow faster, storage I/O and CPU preprocessing increasingly throttle training throughput \cite{ye2024scheduling,wei2023fastensor}. Fastensor \cite{wei2023fastensor} optimizes tensor movement from solid-state drives (SSDs) to GPUs, GoldMiner \cite{zhao2023goldminer} elastically scales CPU preprocessing workers, and TensorSocket \cite{robroek2025tensorsocket} shares decoded batches across concurrent jobs. Survey work by Savva et al. \cite{savva2026caching} highlights adaptive tiering in modern storage caches. Domain pipelines also target preprocessing bottlenecks directly: PiSO \cite{suleimenova2026piso} selects preprocessed feature representations alongside model architectures on clinical tabular streams, Mneme \cite{sofotasios2026mneme} accelerates parallel tabular preprocessing, and transfer-learning surveys in computer vision \cite{zhao2024vision} and ASR \cite{kheddar2023asr} document heavy image decoding, spatial masking, and spectrogram extraction costs.
+
+\subsection{Research Gap}
+Existing literature optimizes either model checkpointing \cite{zhong2024swift,cho2024spot,li2025convergence,liu2025checkflow} or input-data caching \cite{zhao2023goldminer,robroek2025tensorsocket,wei2023fastensor,suleimenova2026piso} in isolation. None provides a unified, task-agnostic mechanism that (1) quarantines epoch-start connection spikes from stage profiling, (2) filters out short metadata operations whose cache lookup overhead exceeds compute savings, and (3) jointly updates DP cache allocation and renewal-reward checkpoint intervals across vision, speech, and tabular pipelines.
+
+\section{Method}
+
+\subsection{Task-Agnostic Pipeline Abstraction}
+We represent any ML training workload as an ordered sequence of $m$ measurable pipeline stages $\mathcal{S} = \{s_1, s_2, \dots, s_m\}$ executed over $E$ epochs with $N_e$ optimizer steps per epoch. Each stage $s_i$ is characterized by an online-estimated steady-state compute duration $\hat{\mu}_i$ (ms), a cache materialization (save) cost $c^{\text{save}}_i$ (ms), a cache read (load) cost $c^{\text{load}}_i$ (ms), an aggregate working-set footprint $w_i$ (MB) over an epoch, a cache lookup overhead $c^{\text{lkp}}$ (ms), and a boolean reusability flag $r_i \in \{0, 1\}$. Non-reusable model compute stages (forward pass, backpropagation, and optimizer updates) have $r_i = 0$ and are protected exclusively by periodic durable model checkpoints.
+
+Fig.~\ref{fig:arch} illustrates our three-layer control architecture. Every training step is instrumented without task-specific branching, passing stage timings through Layer~1 (connection isolation), Layer~2 (fast-reject filtering), and Layer~3 (DP cache optimization and online checkpoint scheduling).
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.45cm,
+    box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum width=3.3cm, minimum height=0.72cm, fill=blue!6},
+    guard/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum width=3.3cm, minimum height=0.72cm, fill=orange!10},
+    opt/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum width=3.3cm, minimum height=0.72cm, fill=green!8},
+    arr/.style={-{Latex[length=1.8mm]}, thick}
+]
+\node[box] (prof) {Universal Stage Profiler\\(Any ML Task $\mathcal{S}=\{s_1,\dots,s_m\}$)};
+\node[guard, below=of prof] (l1) {\textbf{Layer 1:} Epoch-Start Connection\\\& MAD Spike Isolator ($w_0$, $\kappa$)};
+\node[guard, below=of l1] (l2) {\textbf{Layer 2:} Rule-Based Fast Filter\\Reject $r_i=0$, short ($\hat{\mu}_i<\theta$), net-negative};
+\node[opt, below=of l2] (l3a) {\textbf{Layer 3A:} 0-1 Knapsack DP\\Select expensive stages $\mathbf{x}^*$ within $B$};
+\node[opt, below=of l3a] (l3b) {\textbf{Layer 3B:} Renewal-Reward Scheduler\\Update $\hat{\lambda}_t, \hat{C}_t, \hat{R}_t \rightarrow$ Interval $k_t^*$};
+
+\draw[arr] (prof) -- (l1);
+\draw[arr] (l1) -- (l2);
+\draw[arr] (l2) -- (l3a);
+\draw[arr] (l3a) -- (l3b);
+\end{tikzpicture}
+\caption{Three-layer task-agnostic architecture separating epoch-start connection delays, short-stage rejection, DP cache selection, and dynamic checkpointing.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Layer 1: Epoch-Start Connection and Warm-up Isolator}
+At step $t \in \{0, \dots, N_e - 1\}$ of epoch $e$, let $L_{e,t} = \sum_{i=1}^{m} \tilde{\mu}_{i,e,t}$ denote the observed step wall-clock duration, where $\tilde{\mu}_{i,e,t}$ includes any cloud storage handshake, worker startup, or device context initialization latency incurred on stage $i$. Because opening steps in each epoch (and the first step immediately following a failure restart) systematically include connection overhead $T_{\text{conn},e}$, Layer~1 quarantines observations satisfying either a deterministic warm-up guard ($t < w_0$, with $w_0 = 2$) or a robust Median Absolute Deviation (MAD) threshold once at least six steady steps have been recorded:
+\begin{equation}
+L_{e,t} > M_e + \kappa \cdot 1.4826 \cdot \mathrm{MAD}_e,
+\label{eq:mad}
+\end{equation}
+where $M_e$ is the running median of non-spike step durations, $\mathrm{MAD}_e = \max(\mathrm{median}(|L - M_e|), 0.05 M_e, 1.0\,\mathrm{ms})$, and $\kappa = 3.5$. Quarantined steps are excluded from steady-state stage mean estimates $\hat{\mu}_i$ while still contributing to elapsed wall-clock exposure time.
+
+\subsection{Layer 2: Rule-Based Fast-Reject Filter}
+After $w_{\text{prof}} = 4$ non-spike profiling steps, Layer~2 evaluates every stage $s_i \in \mathcal{S}$ using deterministic \textit{if-else} guards to eliminate operations that are non-reusable, too brief to amortize cache lookups, or net-negative over the remaining $R_{\text{rem}} = \max(1, E - e - 1)$ epochs. Let $u_{\text{raw}} = \sum_{j=1}^{m} \hat{\mu}_j$ denote the uncached steady-state step duration, and define the predicted per-sample net benefit of caching stage $s_i$ as:
+\begin{equation}
+v_i = R_{\text{rem}} \left( \hat{\mu}_i - (c^{\text{load}}_i + c^{\text{lkp}}) \right) - c^{\text{save}}_i.
+\label{eq:benefit}
+\end{equation}
+Stage $s_i$ enters the Layer-3 candidate pool $\mathcal{C}$ if and only if all five conditions hold: (1) $r_i = 1$, (2) $\hat{\mu}_i \ge \theta_{\text{abs}}$ ($\theta_{\text{abs}} = 8.0$\,ms), (3) $\hat{\mu}_i / u_{\text{raw}} \ge \theta_{\text{rel}}$ ($\theta_{\text{rel}} = 0.06$), (4) $c^{\text{save}}_i + c^{\text{load}}_i + c^{\text{lkp}} < \hat{\mu}_i$ and $v_i > 0$, and (5) $w_i \le B$, where $B$ is the available cache storage budget in MB. Any stage violating a condition is logged with an explicit rejection code and never consumes cache space.
+
+\subsection{Layer 3A: 0-1 Knapsack Dynamic Programming Selector}
+Given filtered candidates $\mathcal{C} \subseteq \mathcal{S}$ and cache capacity $B$, Layer~3A selects the binary caching vector $\mathbf{x}^* \in \{0, 1\}^{|\mathcal{C}|}$ solving:
+\begin{equation}
+\max_{\mathbf{x}} \sum_{i \in \mathcal{C}} x_i \, v_i \quad \text{subject to} \quad \sum_{i \in \mathcal{C}} x_i \, w_i \le B.
+\label{eq:knapsack}
+\end{equation}
+Discretizing capacity into blocks of $\Delta = 5$\,MB gives $K = \lfloor B / \Delta \rfloor$ capacity units and integer weights $\tilde{w}_i = \lceil w_i / \Delta \rceil$. Exact dynamic programming computes the optimal table in $O(|\mathcal{C}| \cdot K)$ operations ($<0.01$\,ms on our workloads) and backtracks to yield $\mathbf{x}^*$. The optimizer re-runs at epoch boundaries and whenever any stage's steady-state latency drifts by more than 15\%.
+
+\subsection{Layer 3B: Online Renewal-Reward Checkpoint Scheduler}
+Caching subset $\mathbf{x}^*$ reduces the steady-state step duration from $u_{\text{raw}}$ to the effective duration $u_{\text{eff}}(\mathbf{x}^*, e)$:
+\begin{equation}
+u_{\text{eff}}(\mathbf{x}^*, e) = \sum_{i=1}^{m}
+\begin{cases}
+\hat{\mu}_i + c^{\text{save}}_i, & x_i^* = 1 \text{ and } e = 0, \\
+c^{\text{load}}_i + c^{\text{lkp}}, & x_i^* = 1 \text{ and } e \ge 1, \\
+\hat{\mu}_i, & x_i^* = 0,
+\end{cases}
+\label{eq:ueff}
+\end{equation}
+with cold materialization accounted for during $e=0$ and cache reuse from $e \ge 1$ onward. Note that $T_{\text{conn},e}$ is excluded from $u_{\text{eff}}$.
+
+To track cloud preemption dynamics, the scheduler maintains an online Bayesian-shrinkage failure rate estimate $\hat{\lambda}_t$ (failures/s) alongside exponentially weighted moving averages (EWMA, smoothing factor $\gamma = 0.30$) of checkpoint write time $\hat{C}_t$ (s) and restart plus checkpoint-load recovery delay $\hat{R}_t$ (s):
+\begin{equation}
+\hat{\lambda}_t = \max\!\left(0.80\,\lambda_0,\; \frac{n_{\text{fail},t} + \lambda_0 W_0}{T_{\text{exp},t} + W_0}\right),
+\label{eq:lambda}
+\end{equation}
+where $n_{\text{fail},t}$ is the observed failure count, $T_{\text{exp},t}$ is cumulative non-downtime exposed wall-clock time, $\lambda_0 = 0.025\,\mathrm{s}^{-1}$ is the prior failure rate, and $W_0 = 20$\,s is the prior weight. Minimizing expected renewal-reward execution time per unit useful progress \cite{daly2006higher,benoit2024nonmemoryless} yields the optimal wall-clock checkpoint interval $\tau_t^*$:
+\begin{equation}
+\tau_t^* = \arg\min_{\tau \in [1.5 \hat{C}_t,\; N_e u_{\text{eff}}]} \frac{\left(\frac{1}{\hat{\lambda}_t} + \hat{R}_t\right)\left(e^{\hat{\lambda}_t (\tau + \hat{C}_t)} - 1\right)}{\tau},
+\label{eq:tau}
+\end{equation}
+evaluated over a 60-point grid ($<0.02$\,ms) and converted to optimizer steps $k_t^* = \max(1, \min(N_e, \mathrm{round}(\tau_t^* / u_{\text{eff}})))$. Algorithm~\ref{alg:engine} summarizes the online control loop.
+
+\begin{algorithm}[t]
+\caption{Task-Agnostic Caching and Checkpointing Loop}
+\label{alg:engine}
+\begin{algorithmic}[1]
+\Require Stages $\mathcal{S}$, budget $B$, epochs $E$, steps $N_e$, thresholds $\theta_{\text{abs}}, \theta_{\text{rel}}$
+\State Initialize Layer-1 isolator, Layer-3B estimates ($\lambda_0, \hat{C}_0, \hat{R}_0$), cache set $\mathbf{x}^* \leftarrow \mathbf{0}$
+\For{step $g = 0$ to $E \cdot N_e - 1$}
+    \State Execute stages $s_1, \dots, s_m$ using cache where $x_i^* = 1$
+    \If{failure interrupts step}
+        \State Record $n_{\text{fail}}, \hat{R}_t$; rollback to last committed checkpoint
+        \State Recompute $k_t^*$ via (\ref{eq:lambda})--(\ref{eq:tau}) and continue
+    \EndIf
+    \State $(is\_spike, \cdot) \leftarrow \text{Isolator.observe}(g \bmod N_e, L_{e,t})$ via (\ref{eq:mad})
+    \If{\textbf{not} $is\_spike$}
+        \State Update steady-state stage means $\hat{\mu}_i$
+    \EndIf
+    \If{epoch-start post-warmup \textbf{or} stage drift $> 15\%$}
+        \State $\mathcal{C} \leftarrow \text{FastFilter}(\mathcal{S}, \hat{\mu}, R_{\text{rem}}, B, \theta_{\text{abs}}, \theta_{\text{rel}})$ via (\ref{eq:benefit})
+        \State $\mathbf{x}^* \leftarrow \text{KnapsackDP}(\mathcal{C}, B)$ via (\ref{eq:knapsack})
+        \State Update $k_t^*$ using $u_{\text{eff}}(\mathbf{x}^*, e)$ via (\ref{eq:ueff})--(\ref{eq:tau})
+    \EndIf
+    \If{steps since checkpoint $\ge k_t^*$ \textbf{or} final step}
+        \State Write durable checkpoint; update $\hat{C}_t$ and $k_t^*$
+    \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\section{Experimental Setup}
+
+\subsection{Workloads and Benchmark Tasks}
+We evaluate the unmodified engine across three primary deep learning tasks and one cross-domain generalization probe (8 epochs, 140--160 steps/epoch):
+\begin{enumerate}
+    \item \textbf{Object Detection:} SSDLite320-MobileNetV3 / Faster R-CNN on Pascal VOC 2012 \cite{everingham2015voc,zhao2024vision} ($150$ steps/epoch; medium budget $B=455$\,MB; checkpoint write $2.20$\,s, read $1.15$\,s).
+    \item \textbf{Semantic Segmentation:} DeepLabV3-MobileNetV3 on Pascal VOC 2012 \cite{everingham2015voc} ($140$ steps/epoch; $B=550$\,MB; checkpoint write $2.65$\,s, read $1.35$\,s).
+    \item \textbf{Audio Transcription (ASR):} Conformer-CTC on LibriSpeech \cite{panayotov2015librispeech,kheddar2023asr} ($160$ steps/epoch; $B=425$\,MB; checkpoint write $2.45$\,s, read $1.22$\,s).
+    \item \textbf{Tabular Sequence Generalization:} Temporal-MLP inspired by MIMIC-IV preprocessing \cite{suleimenova2026piso,sofotasios2026mneme} ($150$ steps/epoch; $B=315$\,MB; checkpoint write $1.65$\,s, read $0.88$\,s), plugged into the engine without changing any threshold or rule.
+\end{enumerate}
+
+Stage durations, footprints, and epoch-start connection spikes ($1.52$--$2.05$\,s at step~0; $0.27$--$0.39$\,s tail at step~1) are parameterized in \texttt{configs/tasks.json}. Notice that medium budgets fit all long reusable stages while excluding short metadata/bookkeeping stages. We transparently note that the quantitative timings reported in Section~\ref{sec:results} are produced by a controlled, zero-dependency discrete-event simulator (\texttt{src/simulator.py}) with exact wall-clock conservation, while an executable PyTorch/TorchVision/TorchAudio adapter (\texttt{src/real\_torch\_adapter.py}) is included in the repository for live GPU cluster runs.
+
+\subsection{Failure Model, Paired Trials, Baselines, and Ablations}
+We test two Poisson preemption regimes: \textit{Moderate Failure} (mean time between failures $\text{MTBF}=45$\,s, restart overhead $0.85$\,s) and \textit{High Preemption} ($\text{MTBF}=22$\,s, restart overhead $0.95$\,s), each plus partial reconnect delay. To eliminate variance from unequal failure arrivals, we pre-generate shared failure timestamps using SHA-256 seeded Poisson streams across ten paired random seeds ($\{11, 22, \dots, 110\}$). Events arriving while a job is restarting are masked as downtime.
+
+We compare four policies under identical failure schedules and cache lookup overhead ($c^{\text{lkp}}=1.5$\,ms): (1) \textbf{Epoch Ckpt (No Cache)}, persisting once per epoch; (2) \textbf{Static Young/Daly (No Cache)}, fixed interval calibrated at prior $\lambda_0=0.025\,\mathrm{s}^{-1}$ on uncached steps; (3) \textbf{Naive Cache-All}, caching all reusable stages (including short ones) under LRU scan eviction pressure when footprint exceeds $B$, paired with static checkpointing; and (4) \textbf{Dynamic Stage-Aware}, our full three-layer method. We also evaluate three ablations under High Preemption---removing Layer~1 (\texttt{w/o Warm-up Isolator}), removing Layer~2 (\texttt{w/o Fast Filter}), and freezing Layer~3B (\texttt{Static Ckpt Interval})---plus a cache-budget sensitivity sweep across \textit{tight}, \textit{medium}, and \textit{generous} tiers.
+
+\section{Results and Discussion}
+\label{sec:results}
+
+\subsection{Selective Filtering and Stage Decisions}
+Table~\ref{tab:stages} reports the profiled stage durations and Layer-2/Layer-3A decisions across all four tasks at medium cache budgets. Across all workloads, Layer~2 deterministically rejects every lightweight stage (e.g., \texttt{annotation\_parse} at 1.60\,ms, \texttt{lr\_log\_update} at 0.70\,ms, \texttt{class\_id\_remap} at 1.87\,ms, \texttt{transcript\_tokenize} at 1.19\,ms, and \texttt{schema\_cast\_check} at 0.91\,ms) because their compute duration falls below $\theta_{\text{abs}}=8.0$\,ms and yields negative net benefit ($-0.81$ to $-1.43$\,ms/step) once cache lookup overhead ($1.5$\,ms) is included. Model compute stages are bypassed due to $r_i = 0$. Consequently, Layer-3A allocates 96.7\% to 98.9\% of the medium budget strictly to bottleneck I/O and feature stages, completing DP table optimization in under $0.009$\,ms.
+
+\begin{table}[t]
+\centering
+\caption{Per-Task Stage Profiling and Selective Caching Decisions (Medium Budget)}
+\label{tab:stages}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llrrrl@{}}
+\toprule
+\textbf{Task (Budget)} & \textbf{Stage} & \textbf{$\hat{\mu}_i$ (ms)} & \textbf{Size (MB)} & \textbf{Net (ms)} & \textbf{Decision} \\
+\midrule
+Obj. Detection & \texttt{annotation\_parse} & 1.60 & 28.0 & $-1.00$ & Skip (short) \\
+(455\,MB, & \texttt{image\_decode\_resize} & 42.06 & 260.0 & $+25.56$ & \textbf{Cached (DP)} \\
+DP: 0.008\,ms) & \texttt{bbox\_geom\_augment} & 24.56 & 190.0 & $+12.86$ & \textbf{Cached (DP)} \\
+ & \texttt{detector\_fwd\_bwd} & 87.96 & 0.0 & 0.00 & Ckpt only \\
+ & \texttt{lr\_log\_update} & 0.70 & 12.0 & $-1.00$ & Skip (short) \\
+\midrule
+Sem. Segment. & \texttt{class\_id\_remap} & 1.87 & 34.0 & $-1.43$ & Skip (short) \\
+(550\,MB, & \texttt{img\_mask\_decode} & 47.86 & 310.0 & $+27.56$ & \textbf{Cached (DP)} \\
+DP: 0.009\,ms) & \texttt{dense\_spatial\_aug} & 28.91 & 230.0 & $+14.71$ & \textbf{Cached (DP)} \\
+ & \texttt{pixel\_dec\_bwd} & 117.91 & 0.0 & 0.00 & Ckpt only \\
+ & \texttt{batch\_iou\_log} & 1.09 & 16.0 & $-0.91$ & Skip (short) \\
+\midrule
+Audio Transcr. & \texttt{transcript\_tokenize} & 1.19 & 20.0 & $-0.81$ & Skip (short) \\
+(425\,MB, & \texttt{audio\_dec\_resamp} & 34.12 & 240.0 & $+18.42$ & \textbf{Cached (DP)} \\
+DP: 0.007\,ms) & \texttt{mel\_spec\_extract} & 50.92 & 175.0 & $+39.12$ & \textbf{Cached (DP)} \\
+ & \texttt{ctc\_encoder\_bwd} & 96.14 & 0.0 & 0.00 & Ckpt only \\
+ & \texttt{grad\_norm\_log} & 0.80 & 10.0 & $-0.90$ & Skip (short) \\
+\midrule
+Tabular Gen. & \texttt{schema\_cast\_check} & 0.91 & 18.0 & $-0.89$ & Skip (short) \\
+(315\,MB, & \texttt{impute\_win\_agg} & 39.32 & 165.0 & $+28.32$ & \textbf{Cached (DP)} \\
+DP: 0.006\,ms) & \texttt{feature\_cross\_scale} & 21.49 & 140.0 & $+12.09$ & \textbf{Cached (DP)} \\
+ & \texttt{mlp\_fwd\_bwd} & 48.01 & 0.0 & 0.00 & Ckpt only \\
+ & \texttt{metric\_flush} & 0.60 & 8.0 & $-0.90$ & Skip (short) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Completion Time and Recovery Gains}
+Table~\ref{tab:primary} presents mean completion time ($\pm$ standard deviation over ten seeds) across all tasks and both failure regimes. Under Moderate Failure, \textbf{Dynamic Stage-Aware} cuts completion time by 24.87\% (Object Detection), 29.98\% (Semantic Segmentation), 38.79\% (Audio Transcription), and 36.69\% (Tabular Generalization) relative to Epoch Checkpointing, and outperforms Naive Cache-All by 10.81\% to 12.10\%. Under High Preemption, gains relative to Epoch Checkpointing reach 45.59\% to 54.96\%, while remaining 6.78\% to 10.05\% faster than Naive Cache-All.
+
+Fig.~\ref{fig:breakdown} decomposes High-Preemption completion time into mutually exclusive components. Two mechanisms explain why the proposed method leads consistently. First, caching expensive preprocessing stages lowers steady-state compute by 34\%--48\% (e.g., from 234.4\,s to 139.1\,s on ASR). Second, unlike Naive Cache-All---which overflows constrained budgets by 26--40\,MB due to short stages and triggers LRU scan misses (\texttt{steady\_compute\_s} rises to 156.4\,s on Segmentation and \texttt{cache\_io\_s} rises to 24.3\,s)---our DP selector stays strictly within capacity ($540 \le 550$\,MB) and avoids unnecessary cache I/O. At the same time, Layer~3B scales checkpoint frequency smoothly with observed failures (e.g., tightening Segmentation interval from $k=100.0$ steps under Moderate Failure to $k=71.4$ steps under High Preemption).
+
+\begin{table}[t]
+\centering
+\caption{Completion Time in Seconds (Mean $\pm$ Std, 10 Paired Seeds)}
+\label{tab:primary}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Regime} & \textbf{Task} & \textbf{Epoch} & \textbf{Static Young} & \textbf{Naive Cache} & \textbf{Dynamic (Ours)} \\
+\midrule
+Moderate & Obj. Det. & $286.2 \pm 36.6$ & $285.3 \pm 21.9$ & $243.2 \pm 16.6$ & $\mathbf{215.0 \pm 22.8}$ \\
+(MTBF 45s) & Sem. Seg. & $398.9 \pm 73.1$ & $381.3 \pm 51.0$ & $313.2 \pm 23.5$ & $\mathbf{279.3 \pm 34.1}$ \\
+ & Audio ASR & $439.6 \pm 94.5$ & $387.5 \pm 38.8$ & $304.7 \pm 27.4$ & $\mathbf{269.1 \pm 26.4}$ \\
+ & Tabular & $220.6 \pm 37.4$ & $213.3 \pm 30.7$ & $158.9 \pm 15.9$ & $\mathbf{139.6 \pm 18.0}$ \\
+\midrule
+High Preemp. & Obj. Det. & $533.6 \pm 110.6$ & $387.6 \pm 47.2$ & $313.6 \pm 34.3$ & $\mathbf{282.1 \pm 36.6}$ \\
+(MTBF 22s) & Sem. Seg. & $740.3 \pm 296.9$ & $512.2 \pm 90.6$ & $414.3 \pm 65.9$ & $\mathbf{374.2 \pm 47.9}$ \\
+ & Audio ASR & $755.0 \pm 166.2$ & $503.1 \pm 43.7$ & $364.8 \pm 48.0$ & $\mathbf{340.1 \pm 45.9}$ \\
+ & Tabular & $307.2 \pm 68.4$ & $263.4 \pm 31.9$ & $183.0 \pm 24.4$ & $\mathbf{167.1 \pm 22.6}$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar stacked,
+    bar width=9pt,
+    width=0.98\columnwidth,
+    height=5.2cm,
+    ymin=0,
+    ymax=820,
+    ylabel={Time (s)},
+    ylabel style={font=\scriptsize},
+    symbolic x coords={Det-E,Det-Y,Det-N,Det-D,Seg-E,Seg-Y,Seg-N,Seg-D,ASR-E,ASR-Y,ASR-N,ASR-D},
+    xtick=data,
+    x tick label style={rotate=45, anchor=east, font=\tiny},
+    yticklabel style={font=\scriptsize},
+    legend style={at={(0.5,1.02)}, anchor=south, legend columns=3, font=\tiny, draw=none},
+    enlarge x limits=0.06
+]
+% Connect Init
+\addplot+[fill=gray!60] coordinates {
+(Det-E,17.36) (Det-Y,17.61) (Det-N,17.59) (Det-D,17.84)
+(Seg-E,19.62) (Seg-Y,19.27) (Seg-N,19.66) (Seg-D,19.47)
+(ASR-E,15.76) (ASR-Y,15.83) (ASR-N,15.92) (ASR-D,15.80)
+};
+% Steady Compute
+\addplot+[fill=blue!55] coordinates {
+(Det-E,188.33) (Det-Y,188.29) (Det-N,128.69) (Det-D,118.30)
+(Seg-E,221.85) (Seg-Y,221.90) (Seg-N,156.42) (Seg-D,146.23)
+(ASR-E,234.36) (ASR-Y,234.47) (ASR-N,147.66) (ASR-D,139.13)
+};
+% Cache I/O
+\addplot+[fill=teal!60] coordinates {
+(Det-E,0.00) (Det-Y,0.00) (Det-N,22.27) (Det-D,16.07)
+(Seg-E,0.00) (Seg-Y,0.00) (Seg-N,24.26) (Seg-D,17.59)
+(ASR-E,0.00) (ASR-Y,0.00) (ASR-N,22.45) (ASR-D,16.36)
+};
+% Ckpt Write
+\addplot+[fill=orange!70] coordinates {
+(Det-E,17.69) (Det-Y,37.40) (Det-N,36.91) (Det-D,32.56)
+(Seg-E,21.17) (Seg-Y,49.96) (Seg-N,49.88) (Seg-D,45.32)
+(ASR-E,19.80) (ASR-Y,51.70) (ASR-N,51.00) (ASR-D,43.59)
+};
+% Recovery Replay
+\addplot+[fill=red!65] coordinates {
+(Det-E,310.24) (Det-Y,144.30) (Det-N,108.13) (Det-D,97.31)
+(Seg-E,477.68) (Seg-Y,221.03) (Seg-N,164.09) (Seg-D,145.55)
+(ASR-E,485.04) (ASR-Y,201.14) (ASR-N,127.78) (ASR-D,125.19)
+};
+\legend{Connect Init, Steady Compute, Cache I/O, Ckpt Write, Recovery}
+\end{axis}
+\end{tikzpicture}
+\caption{Mutually exclusive completion-time breakdown under High Preemption for Epoch (E), Static Young (Y), Naive Cache-All (N), and Dynamic Stage-Aware (D) across Detection, Segmentation, and ASR.}
+\label{fig:breakdown}
+\end{figure}
+
+\subsection{Ablation Study and Budget Sensitivity}
+Table~\ref{tab:ablation} isolates the effect of each architectural layer under High Preemption. Removing Layer~1 (\texttt{w/o Warm-up Isolator}) produces the largest degradation across every task ($+41.1$\,s on Detection, $+42.5$\,s on Segmentation, $+22.4$\,s on ASR, and $+14.9$\,s on Tabular). Without spike isolation, connection latency ($\approx 1.8$\,s) at step~0 contaminates initial stage averages, inflating estimated step time and tricking the optimizer into caching fast first-stage metadata instead of heavier downstream transformations. Removing Layer~2 (\texttt{w/o Fast Filter}) increases ASR completion time by $1.04$\,s because \texttt{transcript\_tokenize} slips through with a nominal margin before lookup penalties accrue; on the other three tasks, DP's net-benefit objective still prunes negative-value stages, though skipping Layer~2 doubles the candidate set size passed to DP.
+
+Fixing Layer~3B (\texttt{Static Ckpt Interval}) exposes a subtle regime tradeoff. On ASR and Tabular, online adaptation outperforms static intervals ($340.06$\,s vs.\ $343.19$\,s; $167.11$\,s vs.\ $169.58$\,s). On Detection and Segmentation, static uncached Young intervals ($k=71$ and $k=60$ steps) happen to convert into shorter wall-clock intervals after caching speeds up steps, yielding slightly lower High-Preemption averages ($271.30$\,s vs.\ $282.08$\,s) at the cost of extra checkpoint writes ($37.35$\,s vs.\ $32.56$\,s). Under Moderate Failure, however, that static over-checkpointing wastes $12$--$15$\,s in unnecessary writes, confirming why online $\hat{\lambda}_t$ adaptation is preferable across unknown cloud preemption regimes.
+
+\begin{table}[t]
+\centering
+\caption{Ablation Study Under High Preemption (Mean $\pm$ Std in Seconds)}
+\label{tab:ablation}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Variant} & \textbf{Obj. Det.} & \textbf{Sem. Seg.} & \textbf{Audio ASR} & \textbf{Tabular} \\
+\midrule
+Full Dynamic (Ours) & $282.1 \pm 36.6$ & $374.2 \pm 47.9$ & $\mathbf{340.1 \pm 45.9}$ & $\mathbf{167.1 \pm 22.6}$ \\
+w/o Warm-up Isolator & $323.2 \pm 29.6$ & $416.7 \pm 43.0$ & $362.5 \pm 68.2$ & $182.0 \pm 32.3$ \\
+w/o Fast Filter & $282.1 \pm 36.6$ & $374.2 \pm 47.9$ & $341.1 \pm 45.2$ & $167.1 \pm 22.6$ \\
+Static Ckpt Interval & $\mathbf{271.3 \pm 28.8}$ & $\mathbf{369.7 \pm 54.9}$ & $343.2 \pm 46.6$ & $169.6 \pm 20.2$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=0.96\columnwidth,
+    height=4.5cm,
+    xlabel={Cache Budget Tier},
+    ylabel={Completion Time (s)},
+    xlabel style={font=\scriptsize},
+    ylabel style={font=\scriptsize},
+    symbolic x coords={Tight,Medium,Generous},
+    xtick=data,
+    xticklabel style={font=\scriptsize},
+    yticklabel style={font=\scriptsize},
+    ymin=190,
+    ymax=460,
+    legend style={at={(0.98,0.98)}, anchor=north east, font=\tiny, cells={anchor=west}},
+    grid=major,
+    grid style={dotted, gray!50}
+]
+\addplot+[mark=square*, thick, color=red!75!black, dashed] coordinates {(Tight,433.99) (Medium,304.74) (Generous,293.23)};
+\addplot+[mark=*, thick, color=blue!75!black] coordinates {(Tight,318.73) (Medium,269.12) (Generous,269.12)};
+\addplot+[mark=triangle*, thick, color=orange!80!black, dashed] coordinates {(Tight,321.57) (Medium,243.16) (Generous,221.02)};
+\addplot+[mark=diamond*, thick, color=teal!80!black] coordinates {(Tight,235.11) (Medium,215.02) (Generous,215.02)};
+\legend{ASR Naive, ASR Dynamic, Det Naive, Det Dynamic}
+\end{axis}
+\end{tikzpicture}
+\caption{Cache budget sensitivity under Moderate Failure. Under tight capacity, DP selects the single highest-value stage (\texttt{mel\_spectrogram\_extract} for ASR; \texttt{image\_decode\_resize} for Detection), avoiding LRU scan thrashing.}
+\label{fig:budget}
+\end{figure}
+
+Fig.~\ref{fig:budget} illustrates cache budget sensitivity under Moderate Failure. Under tight capacity ($B=240$\,MB on ASR), 0-1 knapsack DP selects \texttt{mel\_spectrogram\_extract} (175\,MB, 50.92\,ms) over \texttt{audio\_decode\_resample} (240\,MB, 34.12\,ms), achieving $318.73 \pm 34.41$\,s versus Naive Cache-All's $433.99 \pm 54.43$\,s ($-26.56\%$). On Detection ($B=280$\,MB), DP keeps \texttt{image\_decode\_resize} (260\,MB) and cuts completion time from $321.57$\,s to $235.11$\,s ($-26.89\%$). When budgets expand to generous levels ($760$--$800$\,MB), Naive Cache-All stops thrashing yet still lags Dynamic Stage-Aware ($293.23$\,s vs.\ $269.12$\,s on ASR; $221.02$\,s vs.\ $215.02$\,s on Detection) due to short-stage lookup waste and static checkpointing.
+
+\subsection{Edge and Failure Cases}
+Two edge conditions limit selective caching benefits. First, if all pipeline stages have stochastic per-epoch outputs ($r_i=0$) or short execution times ($\hat{\mu}_i < \theta_{\text{abs}}$), Layer~2 yields an empty candidate set $\mathcal{C} = \emptyset$ and the system gracefully reduces to Layer-1 spike isolation plus Layer-3B dynamic checkpointing. Second, if a job executes on zero-failure dedicated nodes ($\lambda \rightarrow 0$) for a single epoch ($E=1$), caching produces no cross-epoch reuse ($R_{\text{rem}} = 0$) and Eq.~(\ref{eq:benefit}) yields negative values, correctly disabling caching to avoid first-epoch materialization overhead.
+
+\section{Limitations and Conclusion}
+\subsection{Limitations}
+Our quantitative evaluation uses a controlled single-worker discrete-event simulator parameterized from benchmark profiles rather than full multi-node GPU cluster traces; network contention, OS page-cache interference, and multi-worker collective synchronization barriers (e.g., all-reduce stalls) are not yet captured empirically. In addition, our retention model assumes cached stage artifacts reside on a durable or node-local tier that survives trainer process restarts. Finally, although we provide an executable PyTorch adapter covering all four workloads, wall-clock validation on real Pascal VOC and LibriSpeech cluster runs remains to be measured.
+
+\subsection{Conclusion}
+We presented a task-agnostic, three-layer framework that separates epoch-start connection overhead, filters out short metadata and bookkeeping operations via deterministic rules, selects high-benefit pipeline stages through 0-1 knapsack dynamic programming, and adapts checkpoint intervals online via Bayesian renewal-reward optimization. Across ten paired random seeds on object detection, semantic segmentation, audio transcription, and an unseen tabular generalization pipeline, our approach reduces total training completion time by 24.87\% to 54.96\% compared with epoch checkpointing and by 6.78\% to 12.10\% compared with naive all-stage caching.
+
+\section*{Author Contributions}
+F. A. Gustiar designed the task-agnostic problem formulation and 0-1 knapsack dynamic optimization model. R. Putra implemented the Layer-1 warm-up isolator, Layer-2 stage filter, and PyTorch adapter. R. S. Pratama built the discrete-event simulator, failure-injection harness, and experiment matrix. A. A. A. Azhar performed verification testing, statistical aggregation, visualization, and manuscript preparation.
+
+\section*{AI Tool Disclosure}
+In accordance with course academic-integrity policy, an AI coding assistant was used to help refactor simulation code, verify bibliographic metadata against OpenAlex DOIs, and audit prose clarity. All experimental parameters, simulation runs, statistical checks, and technical claims were executed and verified directly by the authors.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
