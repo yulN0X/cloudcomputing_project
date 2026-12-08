@@ -39,30 +39,38 @@ TASK_DEFAULTS: Dict[str, Dict[str, Any]] = {
     "object_detection": {
         "display_name": "Object Detection (MS COCO 2017)",
         "model_label": "Faster R-CNN ResNet50-FPN v2 (Pretrained)",
-        "max_samples": 4000,
+        "max_samples": 480,
         "batch_size": 4,
-        "cache_budget_mb": 1500.0,
+        "cache_budget_mb": 420.0,
+        "mtbf_s": 150.0,
+        "smoke_budget_mb": 80.0,
     },
     "semantic_segmentation": {
         "display_name": "Semantic Segmentation (Cityscapes)",
         "model_label": "DeepLabV3 ResNet50 (Pretrained)",
-        "max_samples": 2500,
+        "max_samples": 480,
         "batch_size": 4,
-        "cache_budget_mb": 1500.0,
+        "cache_budget_mb": 280.0,
+        "mtbf_s": 150.0,
+        "smoke_budget_mb": 50.0,
     },
     "audio_transcription": {
         "display_name": "Audio Transcription / ASR (LibriSpeech)",
         "model_label": "Whisper-Tiny (Pretrained)",
-        "max_samples": 4000,
+        "max_samples": 1280,
         "batch_size": 8,
-        "cache_budget_mb": 1000.0,
+        "cache_budget_mb": 650.0,
+        "mtbf_s": 120.0,
+        "smoke_budget_mb": 36.0,
     },
     "video_classification": {
         "display_name": "Video Action Recognition (UCF101)",
         "model_label": "3D ResNet-18 Kinetics-400 (Pretrained)",
-        "max_samples": 2400,
+        "max_samples": 480,
         "batch_size": 4,
-        "cache_budget_mb": 1500.0,
+        "cache_budget_mb": 700.0,
+        "mtbf_s": 140.0,
+        "smoke_budget_mb": 110.0,
     },
 }
 
@@ -216,7 +224,10 @@ def _train_model_step(
 
     with torch_mod.amp.autocast(device_type=device.type, enabled=use_amp):
         if task_id == "object_detection":
-            imgs = [item["image_decode_resize"].to(device, non_blocking=True) for item in batch_items]
+            imgs = [
+                item["image_decode_resize"].to(device, non_blocking=True).float().div_(255.0)
+                for item in batch_items
+            ]
             targets = [
                 {
                     "boxes": item["bbox_target_prep"]["boxes"].to(device, non_blocking=True),
@@ -228,17 +239,22 @@ def _train_model_step(
             loss = sum(loss_dict.values())
 
         elif task_id == "semantic_segmentation":
-            imgs = torch_mod.stack(
-                [item["image_decode_resize"] for item in batch_items], dim=0
-            ).to(device, non_blocking=True)
-            masks = torch_mod.stack(
-                [item["mask_decode_quantize"] for item in batch_items], dim=0
-            ).to(device, non_blocking=True)
+            imgs = (
+                torch_mod.stack([item["image_decode_resize"] for item in batch_items], dim=0)
+                .to(device, non_blocking=True)
+                .float()
+                .div_(255.0)
+            )
+            masks = (
+                torch_mod.stack([item["mask_decode_quantize"] for item in batch_items], dim=0)
+                .to(device, non_blocking=True)
+                .long()
+            )
             out = model(imgs)["out"]
             loss = criterion(out, masks)
 
         elif task_id == "audio_transcription":
-            mels = [item["mel_spectrogram_extract"] for item in batch_items]
+            mels = [item["mel_spectrogram_extract"].float() for item in batch_items]
             toks = [item["transcript_tokenize"] for item in batch_items]
             if model_tag == "whisper_tiny":
                 # Whisper expects [B, 80, 3000]
@@ -273,9 +289,11 @@ def _train_model_step(
                 loss = criterion(logits, tgt, in_len, tgt_len)
 
         elif task_id == "video_classification":
-            clips = torch_mod.stack(
-                [item["clip_resize_normalize"] for item in batch_items], dim=0
-            ).to(device, non_blocking=True)
+            clips = (
+                torch_mod.stack([item["clip_resize_normalize"] for item in batch_items], dim=0)
+                .to(device, non_blocking=True)
+                .float()
+            )
             labels = torch_mod.tensor(
                 [item["label_index_lookup"] for item in batch_items], dtype=torch_mod.long
             ).to(device, non_blocking=True)
@@ -339,6 +357,110 @@ def _load_real_checkpoint(
             torch_mod.set_rng_state(state["torch_rng"].cpu())
     _sync_device(torch_mod, device)
     return model, optimizer, criterion, scaler, model_tag, (time.perf_counter() - t0)
+
+
+def _run_batch_stages(
+    task_id: str,
+    dataset: Any,
+    batch_idx_list: List[int],
+    stage_cache: BoundedStageCache,
+    use_cache: bool,
+    selected_cached: Set[str],
+    measured_epoch_mb: Dict[str, float],
+    measured_save_ms: Dict[str, float],
+    measured_load_ms: Dict[str, float],
+    batch_size: int,
+    execute_stage_fn=None,
+) -> Tuple[List[Dict[str, Any]], Dict[str, float], Dict[str, bool], Dict[str, int], float]:
+    """Execute or fetch cached dataset stages for one batch with exact real wall-clock accounting.
+
+    Never inflates compute time on cache hits and automatically skips upstream
+    non-model stages when all downstream model-required stages hit the cache.
+    """
+    exec_fn = execute_stage_fn or _execute_dataset_stage
+    stage_meta = dataset.STAGE_META
+    stage_names = [m["name"] for m in stage_meta]
+    required_names = [m["name"] for m in stage_meta if m.get("required_by_model", True)]
+
+    step_stage_compute_ms: Dict[str, float] = {n: 0.0 for n in stage_names}
+    stage_had_miss: Dict[str, bool] = {n: False for n in stage_names}
+    stage_hit_count: Dict[str, int] = {n: 0 for n in stage_names}
+    step_cache_s = 0.0
+    batch_items: List[Dict[str, Any]] = []
+
+    for idx in batch_idx_list:
+        skey = dataset.sample_key(idx)
+        ctx: Dict[str, Any] = {}
+
+        # Pre-check cached model-required stages first so upstream decoders can be skipped on hit
+        if use_cache and selected_cached:
+            for m in stage_meta:
+                sname = m["name"]
+                if m.get("required_by_model", True) and sname in selected_cached:
+                    hit, cached_val, load_ms = stage_cache.get(sname, skey)
+                    if hit:
+                        ctx[sname] = cached_val
+                        step_cache_s += load_ms / 1000.0
+                        stage_hit_count[sname] += 1
+                        measured_load_ms[sname] = (
+                            0.7 * measured_load_ms[sname] + 0.3 * max(0.3, load_ms * batch_size)
+                        )
+
+        if all(rn in ctx for rn in required_names):
+            batch_items.append(ctx)
+            continue
+
+        for pos, m in enumerate(stage_meta):
+            sname = m["name"]
+            if sname in ctx:
+                continue
+
+            # Skip non-model producer stage if all downstream model-required stages already hit cache
+            if not m.get("required_by_model", True):
+                downstream_req = [
+                    dm["name"] for dm in stage_meta[pos + 1 :] if dm.get("required_by_model", True)
+                ]
+                if downstream_req and all(dn in ctx for dn in downstream_req):
+                    continue
+
+            if use_cache and sname in selected_cached:
+                hit, cached_val, load_ms = stage_cache.get(sname, skey)
+                if hit:
+                    ctx[sname] = cached_val
+                    step_cache_s += load_ms / 1000.0
+                    stage_hit_count[sname] += 1
+                    measured_load_ms[sname] = (
+                        0.7 * measured_load_ms[sname] + 0.3 * max(0.3, load_ms * batch_size)
+                    )
+                    continue
+
+            t0 = time.perf_counter()
+            val = exec_fn(task_id, dataset, sname, idx, ctx)
+            dt_ms = (time.perf_counter() - t0) * 1000.0
+            ctx[sname] = val
+            step_stage_compute_ms[sname] += dt_ms
+            stage_had_miss[sname] = True
+
+            nbytes = 0
+            save_ms = 0.0
+            if use_cache and sname in selected_cached:
+                save_ms, nbytes = stage_cache.put(sname, skey, val)
+                step_cache_s += save_ms / 1000.0
+            elif measured_epoch_mb[sname] == 0.0:
+                t_ser0 = time.perf_counter()
+                raw_b = stage_cache._serialize(val)
+                ser_ms = (time.perf_counter() - t_ser0) * 1000.0
+                nbytes = len(raw_b)
+                save_ms = max(0.2, ser_ms)
+
+            if nbytes > 0 and measured_epoch_mb[sname] == 0.0:
+                measured_epoch_mb[sname] = (nbytes * len(dataset)) / (1024.0 * 1024.0)
+                measured_save_ms[sname] = max(0.5, save_ms * batch_size)
+                measured_load_ms[sname] = max(0.3, save_ms * 0.5 * batch_size)
+
+        batch_items.append(ctx)
+
+    return batch_items, step_stage_compute_ms, stage_had_miss, stage_hit_count, step_cache_s
 
 
 def run_single_real_experiment(
@@ -425,9 +547,25 @@ def run_single_real_experiment(
         selected_cached = {m["name"] for m in dataset.STAGE_META if m["reusable"]}
 
     active_plan: Optional[CachePlan] = None
+    static_young_initialized = False
     ckpt_interval_steps = (
         steps_per_epoch if policy == "epoch_no_cache" else max(2, steps_per_epoch // 2)
     )
+
+    def _recompute_dynamic_ckpt_interval(cur_epoch_idx: int) -> int:
+        eff_s = sum(
+            (
+                (measured_load_ms[m["name"]] / 1000.0)
+                if (m["name"] in selected_cached and cur_epoch_idx > 0)
+                else (profile_means[m["name"]] / 1000.0)
+            )
+            for m in dataset.STAGE_META
+        ) + (profile_means["model_forward_backward"] / 1000.0)
+        raw_s = sum(profile_means.values()) / 1000.0
+        interval, _, _ = ckpt_sched.compute_step_interval(
+            eff_s, raw_s, steps_per_epoch
+        )
+        return interval
 
     connect_init_s = 0.0
     steady_compute_s = 0.0
@@ -476,57 +614,38 @@ def run_single_real_experiment(
             _sync_device(torch_mod, device)
         conn_s = time.perf_counter() - t_conn0
 
-        step_stage_ms: Dict[str, float] = {n: 0.0 for n in stage_names}
-        step_cache_s = 0.0
-        batch_items: List[Dict[str, Any]] = []
-
-        for idx in batch_idx_list:
-            skey = dataset.sample_key(idx)
-            ctx: Dict[str, Any] = {}
-            for m in dataset.STAGE_META:
-                sname = m["name"]
-                if use_cache and sname in selected_cached:
-                    hit, cached_val, load_ms = stage_cache.get(sname, skey)
-                    if hit:
-                        ctx[sname] = cached_val
-                        step_cache_s += load_ms / 1000.0
-                        step_stage_ms[sname] += profile_means[sname] or load_ms
-                        continue
-
-                t0 = time.perf_counter()
-                val = _execute_dataset_stage(task_id, dataset, sname, idx, ctx)
-                dt_ms = (time.perf_counter() - t0) * 1000.0
-                ctx[sname] = val
-                step_stage_ms[sname] += dt_ms
-
-                # Measure real serialization size/cost on first encounter or when selected
-                if measured_epoch_mb[sname] == 0.0 or (use_cache and sname in selected_cached):
-                    if use_cache and sname in selected_cached:
-                        save_ms, nbytes = stage_cache.put(sname, skey, val)
-                        step_cache_s += save_ms / 1000.0
-                    else:
-                        # Measure sample size once without storing in cache
-                        probe_ms, nbytes = 0.0, len(stage_cache._serialize(val))
-                        save_ms = max(0.5, dt_ms * 0.15)
-                    if nbytes > 0 and measured_epoch_mb[sname] == 0.0:
-                        measured_epoch_mb[sname] = (nbytes * len(dataset)) / (1024.0 * 1024.0)
-                        measured_save_ms[sname] = max(0.5, save_ms)
-                        measured_load_ms[sname] = max(0.3, save_ms * 0.5)
-            batch_items.append(ctx)
+        (
+            batch_items,
+            step_stage_compute_ms,
+            stage_had_miss,
+            stage_hit_count,
+            step_cache_s,
+        ) = _run_batch_stages(
+            task_id=task_id,
+            dataset=dataset,
+            batch_idx_list=batch_idx_list,
+            stage_cache=stage_cache,
+            use_cache=use_cache,
+            selected_cached=selected_cached,
+            measured_epoch_mb=measured_epoch_mb,
+            measured_save_ms=measured_save_ms,
+            measured_load_ms=measured_load_ms,
+            batch_size=batch_size,
+        )
 
         t_comp0 = time.perf_counter()
         loss_val = _train_model_step(
             task_id, model_tag, model, optimizer, criterion, scaler, batch_items, device, torch_mod
         )
         model_compute_s = time.perf_counter() - t_comp0
-        step_stage_ms["model_forward_backward"] = model_compute_s * 1000.0
+        step_stage_compute_ms["model_forward_backward"] = model_compute_s * 1000.0
+        stage_had_miss["model_forward_backward"] = True
+        stage_hit_count["model_forward_backward"] = 0
 
-        # Compute actual step compute time (uncached stages + model compute)
+        # Exact real wall-clock step time (only genuinely executed uncached compute + real cache I/O)
         data_compute_s = sum(
-            step_stage_ms[m["name"]] / 1000.0
-            for m in dataset.STAGE_META
-            if not (use_cache and m["name"] in selected_cached and epoch_idx > 0)
-        )
+            step_stage_compute_ms[m["name"]] for m in dataset.STAGE_META
+        ) / 1000.0
         step_compute_s = data_compute_s + model_compute_s
         step_dt_s = conn_s + step_compute_s + step_cache_s
 
@@ -562,6 +681,8 @@ def run_single_real_experiment(
             ckpt_sched.record_active_time(partial_s)
             ckpt_sched.record_failure()
             ckpt_sched.record_recovery(load_s)
+            if use_dynamic_ckpt and active_plan is not None:
+                ckpt_interval_steps = _recompute_dynamic_ckpt_interval(last_ckpt_step // steps_per_epoch)
             global_step = last_ckpt_step
             steps_since_ckpt = 0
             post_restart_flag = True
@@ -604,10 +725,23 @@ def run_single_real_experiment(
         ckpt_sched.record_active_time(step_dt_s)
 
         if not is_spike:
-            for sname, val_ms in step_stage_ms.items():
-                profile_counts[sname] += 1
-                n = profile_counts[sname]
-                profile_means[sname] += (val_ms - profile_means[sname]) / n
+            for sname in stage_names:
+                # Only update uncached batch compute profile on full-miss batches (prevents drift/blowup)
+                if stage_hit_count[sname] == 0 and stage_had_miss[sname]:
+                    profile_counts[sname] += 1
+                    n = profile_counts[sname]
+                    profile_means[sname] += (step_stage_compute_ms[sname] - profile_means[sname]) / n
+
+        # Static Young's formula baseline initialization (computed once, never updated online)
+        if (
+            not static_young_initialized
+            and policy in {"static_young_no_cache", "naive_cache_all", "ablation_static_ckpt_interval"}
+            and min(profile_counts.values()) >= profile_warmup
+        ):
+            raw_s = max(0.05, sum(profile_means.values()) / 1000.0)
+            tau_young_s = math.sqrt(2.0 * 2.0 * max(5.0, mtbf_s))
+            ckpt_interval_steps = max(2, min(steps_per_epoch, int(round(tau_young_s / raw_s))))
+            static_young_initialized = True
 
         # Layer 2 + Layer 3A optimization once profiled
         if use_dp_cache and min(profile_counts.values()) >= profile_warmup:
@@ -646,21 +780,17 @@ def run_single_real_experiment(
                 selected_cached = set(active_plan.selected_stages)
 
                 if use_dynamic_ckpt:
-                    eff_s = sum(
-                        (
-                            (measured_load_ms[s.name] / 1000.0)
-                            if (s.name in selected_cached and epoch_idx > 0)
-                            else (profile_means[s.name] / 1000.0)
-                        )
-                        for s in stages_obj
-                    )
-                    raw_s = sum(profile_means.values()) / 1000.0
-                    ckpt_interval_steps, _, _ = ckpt_sched.compute_step_interval(
-                        eff_s, raw_s, steps_per_epoch
-                    )
+                    ckpt_interval_steps = _recompute_dynamic_ckpt_interval(epoch_idx)
 
         global_step += 1
         steps_since_ckpt += 1
+
+        if global_step % 50 == 0 and global_step < total_steps:
+            print(
+                f"     [Progress] step {global_step}/{total_steps} | t={t_wall_s:.1f}s | "
+                f"ckpts={num_checkpoints} | faults={num_failures}",
+                flush=True,
+            )
 
         is_epoch_end = (global_step % steps_per_epoch) == 0
         should_ckpt = (
@@ -676,6 +806,8 @@ def run_single_real_experiment(
             checkpoint_write_s += write_s
             ckpt_sched.record_active_time(write_s)
             ckpt_sched.record_checkpoint_write(write_s)
+            if use_dynamic_ckpt and active_plan is not None:
+                ckpt_interval_steps = _recompute_dynamic_ckpt_interval(global_step // steps_per_epoch)
             last_ckpt_step = global_step
             steps_since_ckpt = 0
             since_ckpt_connect_s = 0.0
@@ -752,7 +884,7 @@ def main() -> None:
     parser.add_argument("--max-samples", type=int, default=None)
     parser.add_argument("--batch-size", type=int, default=None)
     parser.add_argument("--seeds", type=int, nargs="+", default=[11, 22, 33])
-    parser.add_argument("--mtbf-s", type=float, default=180.0)
+    parser.add_argument("--mtbf-s", type=float, default=None)
     parser.add_argument(
         "--policies",
         nargs="+",
@@ -784,7 +916,7 @@ def main() -> None:
     budget_mb = args.cache_budget_mb or cfg["cache_budget_mb"]
     epochs = args.epochs
     seeds = args.seeds
-    mtbf_s = args.mtbf_s
+    mtbf_s = args.mtbf_s or cfg["mtbf_s"]
     policies = list(args.policies)
 
     if args.include_ablations:
@@ -796,8 +928,8 @@ def main() -> None:
         max_samples = min(64, max_samples)
         epochs = 2
         seeds = [seeds[0]]
-        mtbf_s = 20.0
-        budget_mb = 120.0
+        mtbf_s = 25.0
+        budget_mb = cfg["smoke_budget_mb"]
         policies = ["epoch_no_cache", "naive_cache_all", "dynamic_stage_aware"]
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

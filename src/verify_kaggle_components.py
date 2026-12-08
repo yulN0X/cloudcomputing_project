@@ -12,6 +12,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.kaggle_benchmark import TASK_DEFAULTS, _run_batch_stages
 from src.kaggle_datasets import (
     COCODetectionRealDataset,
     CityscapesRealDataset,
@@ -121,6 +122,99 @@ def _test_auto_discovery_and_loaders() -> None:
         assert len(ds_sep) == 1 and ds_sep.layout_mode in ("separated_color", "separated_label")
 
 
+def _test_batch_accounting_regression() -> None:
+    """Regression test: Epoch-0 cache-hit rollbacks must NEVER inflate compute time or call skipped producers."""
+    for ds_cls in (
+        COCODetectionRealDataset,
+        CityscapesRealDataset,
+        LibriSpeechRealDataset,
+        UCF101RealDataset,
+    ):
+        for entry in ds_cls.STAGE_META:
+            assert "required_by_model" in entry, f"Missing required_by_model in {ds_cls.__name__}"
+
+    for task_id, cfg in TASK_DEFAULTS.items():
+        assert cfg["smoke_budget_mb"] > 0, task_id
+        assert cfg["mtbf_s"] > 0, task_id
+        assert cfg["max_samples"] > 0 and cfg["cache_budget_mb"] > 0, task_id
+
+    class _MockPipelineDataset:
+        STAGE_META = [
+            {"name": "label_lookup", "reusable": True, "is_model_compute": False, "required_by_model": True},
+            {"name": "raw_decode", "reusable": True, "is_model_compute": False, "required_by_model": False},
+            {"name": "heavy_feature", "reusable": True, "is_model_compute": False, "required_by_model": True},
+        ]
+
+        def __len__(self) -> int:
+            return 4
+
+        def sample_key(self, idx: int) -> str:
+            return f"sample_{idx}"
+
+    call_counts = {"label_lookup": 0, "raw_decode": 0, "heavy_feature": 0}
+
+    def _mock_exec(task_id, ds, sname, idx, ctx):
+        call_counts[sname] += 1
+        if sname == "label_lookup":
+            return idx
+        if sname == "raw_decode":
+            return bytearray(2048)
+        return bytearray(4096)
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        cache = BoundedStageCache(budget_mb=10.0, tier="disk", cache_dir=tmpdir)
+        ds = _MockPipelineDataset()
+        stage_names = [m["name"] for m in ds.STAGE_META]
+        measured_epoch_mb = {n: 0.0 for n in stage_names}
+        measured_save_ms = {n: 2.0 for n in stage_names}
+        measured_load_ms = {n: 1.0 for n in stage_names}
+
+        # Cold step populates cache for heavy_feature only (simulating selective DP caching)
+        items, comp_ms, had_miss, hit_cnt, cache_s = _run_batch_stages(
+            task_id="mock",
+            dataset=ds,
+            batch_idx_list=[0, 1, 2, 3],
+            stage_cache=cache,
+            use_cache=True,
+            selected_cached={"heavy_feature"},
+            measured_epoch_mb=measured_epoch_mb,
+            measured_save_ms=measured_save_ms,
+            measured_load_ms=measured_load_ms,
+            batch_size=4,
+            execute_stage_fn=_mock_exec,
+        )
+        assert len(items) == 4
+        assert call_counts == {"label_lookup": 4, "raw_decode": 4, "heavy_feature": 4}
+        assert had_miss["heavy_feature"] and hit_cnt["heavy_feature"] == 0
+
+        # Simulate 20 consecutive Epoch-0 rollbacks hitting cache on all 4 samples
+        for _ in range(20):
+            items, comp_ms, had_miss, hit_cnt, cache_s = _run_batch_stages(
+                task_id="mock",
+                dataset=ds,
+                batch_idx_list=[0, 1, 2, 3],
+                stage_cache=cache,
+                use_cache=True,
+                selected_cached={"heavy_feature"},
+                measured_epoch_mb=measured_epoch_mb,
+                measured_save_ms=measured_save_ms,
+                measured_load_ms=measured_load_ms,
+                batch_size=4,
+                execute_stage_fn=_mock_exec,
+            )
+            assert len(items) == 4
+            assert hit_cnt["heavy_feature"] == 4
+            assert comp_ms["heavy_feature"] == 0.0, f"Cache hit must report 0 compute ms, got {comp_ms}"
+            assert comp_ms["raw_decode"] == 0.0, "Upstream producer must be skipped when consumer hits cache!"
+            assert cache_s < 1.0, f"Unexpectedly large cache_s on small rollback batch: {cache_s}"
+
+        # raw_decode & heavy_feature must NEVER have been recomputed during the 20 rollbacks
+        assert call_counts["raw_decode"] == 4
+        assert call_counts["heavy_feature"] == 4
+        assert call_counts["label_lookup"] == 4 + 20 * 4
+        cache.clear()
+
+
 def main() -> None:
     # 1. Syntax-compile every Python file under src/
     src_dir = os.path.join(PROJECT_ROOT, "src")
@@ -131,7 +225,7 @@ def main() -> None:
     ]
     for path in py_files:
         py_compile.compile(path, doraise=True)
-    print(f"[1/4] py_compile passed for all {len(py_files)} Python files in src/.")
+    print(f"[1/5] py_compile passed for all {len(py_files)} Python files in src/.")
 
     # 2. Unit-test BoundedStageCache across memory & disk tiers (LRU eviction + restart persistence)
     for tier in ("memory", "disk"):
@@ -162,21 +256,25 @@ def main() -> None:
             assert hit1_after and hit3_after, f"Expected k1 and k3 retained on tier={tier}"
             cache.clear()
             assert cache.stats()["entries"] == 0
-    print("[2/4] BoundedStageCache LRU eviction & capacity invariants passed (memory + disk).")
+    print("[2/5] BoundedStageCache LRU eviction & capacity invariants passed (memory + disk).")
 
     # 3. Unit-test auto_find_dataset_dir (depth-4 Kaggle layout + legacy) & dataset parsers
     _test_auto_discovery_and_loaders()
-    print("[3/4] Kaggle dataset depth-4 auto-discovery & multi-layout parsers passed.")
+    print("[3/5] Kaggle dataset depth-4 auto-discovery & multi-layout parsers passed.")
 
-    # 4. Validate all 4 Kaggle .ipynb notebooks (nbformat v4, repo URL, run_live, verified dataset URLs)
+    # 4. Regression test: Epoch-0 rollback cache-hit accounting & downstream producer skipping
+    _test_batch_accounting_regression()
+    print("[4/5] Batch accounting rollback regression & downstream producer-skip checks passed.")
+
+    # 5. Validate all 4 Kaggle .ipynb notebooks (nbformat v4, repo URL, run_live, calibrated flags)
     nb_dir = os.path.join(PROJECT_ROOT, "notebooks")
     expected_nbs = {
-        "01_kaggle_detection_coco.ipynb": "object_detection",
-        "02_kaggle_segmentation_cityscapes.ipynb": "semantic_segmentation",
-        "03_kaggle_asr_librispeech.ipynb": "audio_transcription",
-        "04_kaggle_video_ucf101.ipynb": "video_classification",
+        "01_kaggle_detection_coco.ipynb": ("object_detection", "480", "420", "150"),
+        "02_kaggle_segmentation_cityscapes.ipynb": ("semantic_segmentation", "480", "280", "150"),
+        "03_kaggle_asr_librispeech.ipynb": ("audio_transcription", "1280", "650", "120"),
+        "04_kaggle_video_ucf101.ipynb": ("video_classification", "480", "700", "140"),
     }
-    for fn, task_id in expected_nbs.items():
+    for fn, (task_id, max_s, bud_mb, mtbf) in expected_nbs.items():
         assert task_id in DATASET_KEYWORDS
         nb_path = os.path.join(nb_dir, fn)
         with open(nb_path, "r", encoding="utf-8") as f:
@@ -189,10 +287,14 @@ def main() -> None:
         joined = "\n".join("".join(c.get("source", [])) for c in nb["cells"])
         assert "yulN0X/cloudcomputing_project.git" in joined
         assert "run_live(" in joined
+        assert "RUN_SMOKE" in joined and "RUN_FULL" in joined
         assert "--data-dir" in joined
         assert f"'--task', '{task_id}'" in joined
+        assert f"'--max-samples', '{max_s}'" in joined
+        assert f"'--cache-budget-mb', '{bud_mb}'" in joined
+        assert f"'--mtbf-s', '{mtbf}'" in joined
         assert "--smoke-test" in joined
-    print(f"[4/4] Validated all {len(expected_nbs)} Kaggle notebooks (nbformat v4 + streaming + URLs).")
+    print(f"[5/5] Validated all {len(expected_nbs)} Kaggle notebooks (nbformat v4 + streaming + calibrated).")
     print("ALL KAGGLE COMPONENT CHECKS PASSED SUCCESSFULLY.")
 
 

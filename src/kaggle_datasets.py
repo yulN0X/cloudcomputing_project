@@ -205,9 +205,9 @@ class COCODetectionRealDataset:
     """MS COCO 2017 real object detection loader with separable stages."""
 
     STAGE_META = [
-        {"name": "annotation_parse", "reusable": True, "is_model_compute": False},
-        {"name": "image_decode_resize", "reusable": True, "is_model_compute": False},
-        {"name": "bbox_target_prep", "reusable": True, "is_model_compute": False},
+        {"name": "annotation_parse", "reusable": True, "is_model_compute": False, "required_by_model": False},
+        {"name": "image_decode_resize", "reusable": True, "is_model_compute": False, "required_by_model": True},
+        {"name": "bbox_target_prep", "reusable": True, "is_model_compute": False, "required_by_model": True},
     ]
 
     def __init__(
@@ -297,7 +297,7 @@ class COCODetectionRealDataset:
         }
 
     def stage_image_decode_resize(self, idx: int):
-        """Long I/O + CPU stage: decode JPEG and resize RGB tensor."""
+        """Long I/O + CPU stage: decode JPEG and resize RGB tensor (compact uint8)."""
         import numpy as np
         import torch
         from PIL import Image
@@ -307,7 +307,7 @@ class COCODetectionRealDataset:
             im = im.convert("RGB").resize(
                 (self.image_size, self.image_size), Image.BILINEAR
             )
-            arr = np.asarray(im, dtype=np.float32) / 255.0
+            arr = np.asarray(im, dtype=np.uint8).copy()
         return torch.from_numpy(arr).permute(2, 0, 1).contiguous()
 
     def stage_bbox_target_prep(self, idx: int, parsed_meta: Dict[str, Any]) -> Dict[str, Any]:
@@ -366,7 +366,7 @@ def _quantize_rgb_mask(mask_rgb_pil, target_w: int, target_h: int):
     palette = np.array(_CITYSCAPES_PALETTE, dtype=np.int32)  # [19, 3]
     diff = arr[:, :, None, :] - palette[None, None, :, :]
     dist2 = np.sum(diff * diff, axis=-1)
-    train_ids = np.argmin(dist2, axis=-1).astype(np.int64)
+    train_ids = np.argmin(dist2, axis=-1).astype(np.uint8)
     return torch.from_numpy(train_ids)
 
 
@@ -374,9 +374,9 @@ class CityscapesRealDataset:
     """Cityscapes real semantic segmentation loader (official, separated, or Pix2Pix paired)."""
 
     STAGE_META = [
-        {"name": "class_lut_lookup", "reusable": True, "is_model_compute": False},
-        {"name": "image_decode_resize", "reusable": True, "is_model_compute": False},
-        {"name": "mask_decode_quantize", "reusable": True, "is_model_compute": False},
+        {"name": "class_lut_lookup", "reusable": True, "is_model_compute": False, "required_by_model": False},
+        {"name": "image_decode_resize", "reusable": True, "is_model_compute": False, "required_by_model": True},
+        {"name": "mask_decode_quantize", "reusable": True, "is_model_compute": False, "required_by_model": True},
     ]
 
     def __init__(
@@ -515,7 +515,7 @@ class CityscapesRealDataset:
         return {"num_classes": 19, "ignore_index": 255, "mode": self.records[idx]["mode"]}
 
     def stage_image_decode_resize(self, idx: int):
-        """Long I/O + CPU stage: decode RGB photo and resize."""
+        """Long I/O + CPU stage: decode RGB photo and resize (compact uint8)."""
         import numpy as np
         import torch
         from PIL import Image
@@ -527,11 +527,11 @@ class CityscapesRealDataset:
                 w, h = im.size
                 im = im.crop((0, 0, w // 2, h))
             im = im.resize((self.width, self.height), Image.BILINEAR)
-            arr = np.asarray(im, dtype=np.float32) / 255.0
+            arr = np.asarray(im, dtype=np.uint8).copy()
         return torch.from_numpy(arr).permute(2, 0, 1).contiguous()
 
     def stage_mask_decode_quantize(self, idx: int, meta: Dict[str, Any]):
-        """Long CPU stage: decode pixel mask and map/quantize to 19 trainIds."""
+        """Long CPU stage: decode pixel mask and map/quantize to 19 trainIds (compact uint8)."""
         import numpy as np
         import torch
         from PIL import Image
@@ -542,7 +542,7 @@ class CityscapesRealDataset:
             with Image.open(rec["mask_path"]) as m:
                 m = m.resize((self.width, self.height), Image.NEAREST)
                 raw = np.asarray(m, dtype=np.int64)
-            out = np.full_like(raw, 255, dtype=np.int64)
+            out = np.full_like(raw, 255, dtype=np.uint8)
             for k, v in self._id_to_trainid.items():
                 out[raw == k] = v
             return torch.from_numpy(out)
@@ -553,9 +553,9 @@ class CityscapesRealDataset:
                 raw = np.asarray(m, dtype=np.int64)
             # Support masks already encoded as 0..18 OR raw Cityscapes labelIds (7..33)
             if int(raw.max()) <= 18:
-                out = np.where((raw >= 0) & (raw <= 18), raw, 255).astype(np.int64)
+                out = np.where((raw >= 0) & (raw <= 18), raw, 255).astype(np.uint8)
             else:
-                out = np.full_like(raw, 255, dtype=np.int64)
+                out = np.full_like(raw, 255, dtype=np.uint8)
                 for k, v in self._id_to_trainid.items():
                     out[raw == k] = v
             return torch.from_numpy(out)
@@ -628,9 +628,9 @@ class LibriSpeechRealDataset:
     """LibriSpeech real ASR dataset loader with explicit Mel-spectrogram stage."""
 
     STAGE_META = [
-        {"name": "transcript_tokenize", "reusable": True, "is_model_compute": False},
-        {"name": "audio_decode_resample", "reusable": True, "is_model_compute": False},
-        {"name": "mel_spectrogram_extract", "reusable": True, "is_model_compute": False},
+        {"name": "transcript_tokenize", "reusable": True, "is_model_compute": False, "required_by_model": True},
+        {"name": "audio_decode_resample", "reusable": True, "is_model_compute": False, "required_by_model": False},
+        {"name": "mel_spectrogram_extract", "reusable": True, "is_model_compute": False, "required_by_model": True},
     ]
 
     def __init__(
@@ -724,18 +724,19 @@ class LibriSpeechRealDataset:
         wav = wav.squeeze(0)
         if wav.numel() > self.max_audio_samples:
             wav = wav[: self.max_audio_samples]
-        return wav.to(torch.float32)
+        return wav.to(torch.float16)
 
     def stage_mel_spectrogram_extract(self, idx: int, wav):
-        """Long DSP stage: extract Whisper 80-bin Log-Mel spectrogram [80, 3000]."""
+        """Long DSP stage: extract Whisper 80-bin Log-Mel spectrogram [80, 3000] (compact float16)."""
         import torch
 
+        wav_f32 = wav.to(torch.float32)
         self._ensure_whisper_tools()
         if self._feature_extractor != "torchaudio_fallback":
             feats = self._feature_extractor(
-                wav.numpy(), sampling_rate=self.sample_rate, return_tensors="pt"
+                wav_f32.numpy(), sampling_rate=self.sample_rate, return_tensors="pt"
             )
-            return feats.input_features.squeeze(0).contiguous()
+            return feats.input_features.squeeze(0).to(torch.float16).contiguous()
 
         import torchaudio
 
@@ -743,17 +744,17 @@ class LibriSpeechRealDataset:
             self._mel_transform = torchaudio.transforms.MelSpectrogram(
                 sample_rate=self.sample_rate, n_fft=400, hop_length=160, n_mels=80
             )
-        mel = torch.log(torch.clamp(self._mel_transform(wav), min=1e-5))
-        return mel.contiguous()
+        mel = torch.log(torch.clamp(self._mel_transform(wav_f32), min=1e-5))
+        return mel.to(torch.float16).contiguous()
 
 
 class UCF101RealDataset:
     """UCF101 real video action recognition loader (generalization task)."""
 
     STAGE_META = [
-        {"name": "label_index_lookup", "reusable": True, "is_model_compute": False},
-        {"name": "video_decode_frames", "reusable": True, "is_model_compute": False},
-        {"name": "clip_resize_normalize", "reusable": True, "is_model_compute": False},
+        {"name": "label_index_lookup", "reusable": True, "is_model_compute": False, "required_by_model": True},
+        {"name": "video_decode_frames", "reusable": True, "is_model_compute": False, "required_by_model": False},
+        {"name": "clip_resize_normalize", "reusable": True, "is_model_compute": False, "required_by_model": True},
     ]
 
     def __init__(
@@ -878,5 +879,5 @@ class UCF101RealDataset:
         mean = np.array([0.43216, 0.394666, 0.37645], dtype=np.float32)
         std = np.array([0.22803, 0.22145, 0.216989], dtype=np.float32)
         arr = (arr - mean) / std
-        tensor = torch.from_numpy(arr).permute(3, 0, 1, 2).contiguous()  # [3, T, H, W]
+        tensor = torch.from_numpy(arr).permute(3, 0, 1, 2).to(torch.float16).contiguous()  # [3, T, H, W]
         return tensor
