@@ -361,7 +361,7 @@ def run_single_real_experiment(
     if device.type == "cuda":
         torch_mod.cuda.manual_seed_all(seed)
 
-    steps_per_epoch = max(1, math.ceil(len(dataset) / batch_size))
+    steps_per_epoch = max(1, len(dataset) // batch_size) if len(dataset) >= batch_size else 1
     total_steps = epochs * steps_per_epoch
     sample_order = list(range(len(dataset)))
     order_rng = random.Random(seed)
@@ -819,7 +819,8 @@ def main() -> None:
     dataset = _build_dataset(
         args.task, data_dir, max_samples=max_samples, smoke_test=args.smoke_test, seed=seeds[0]
     )
-    print(f"[Dataset Ready] Loaded {len(dataset)} real samples.", flush=True)
+    layout_info = f" | layout={dataset.layout_mode}" if hasattr(dataset, "layout_mode") else ""
+    print(f"[Dataset Ready] Loaded {len(dataset)} real samples{layout_info}.", flush=True)
 
     all_rows: List[Dict[str, Any]] = []
     all_losses: List[Dict[str, Any]] = []

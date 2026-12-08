@@ -1,4 +1,4 @@
-"""Local verification for Kaggle real-benchmark modules, BoundedStageCache, and notebooks."""
+"""Local verification for Kaggle real-benchmark modules, BoundedStageCache, datasets, and notebooks."""
 
 from __future__ import annotations
 
@@ -12,8 +12,113 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.kaggle_datasets import (
+    COCODetectionRealDataset,
+    CityscapesRealDataset,
+    DATASET_KEYWORDS,
+    LibriSpeechRealDataset,
+    RECOMMENDED_KAGGLE_DATASETS,
+    UCF101RealDataset,
+    auto_find_dataset_dir,
+)
 from src.real_stage_cache import BoundedStageCache
-from src.kaggle_datasets import DATASET_KEYWORDS
+
+
+def _touch(path: str, content: str = "") -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+def _test_auto_discovery_and_loaders() -> None:
+    # A. Simulate BOTH new 3-level Kaggle mount (/kaggle_input/datasets/<owner>/<slug>/...)
+    #    and legacy 1-level mount (/kaggle_input/<slug>/...)
+    for layout in ("nested_datasets", "legacy"):
+        with tempfile.TemporaryDirectory() as tmp:
+            prefix = os.path.join(tmp, "datasets") if layout == "nested_datasets" else tmp
+
+            coco_root = os.path.join(
+                prefix, "awsaf49", "coco-2017-dataset", "coco2017"
+            ) if layout == "nested_datasets" else os.path.join(prefix, "coco-2017-dataset", "coco2017")
+            _touch(
+                os.path.join(coco_root, "annotations", "instances_train2017.json"),
+                json.dumps(
+                    {
+                        "images": [{"id": 10, "file_name": "000010.jpg", "width": 640, "height": 480}],
+                        "annotations": [
+                            {"image_id": 10, "category_id": 3, "iscrowd": 0, "bbox": [10, 10, 50, 50]},
+                            {"image_id": 10, "category_id": 999, "iscrowd": 0, "bbox": [10, 10, 50, 50]},
+                        ],
+                    }
+                ),
+            )
+            _touch(os.path.join(coco_root, "train2017", "000010.jpg"), "fakejpg")
+
+            cs_root = os.path.join(
+                prefix, "dansbecker", "cityscapes-image-pairs", "cityscapes_data"
+            ) if layout == "nested_datasets" else os.path.join(prefix, "cityscapes-image-pairs", "cityscapes_data")
+            _touch(os.path.join(cs_root, "train", "1.jpg"), "fakeimg")
+            _touch(os.path.join(cs_root, "train", "2.jpg"), "fakeimg")
+            _touch(os.path.join(cs_root, "val", "3.jpg"), "fakeimg")
+
+            ls_root = os.path.join(
+                prefix, "pypiahmad", "librispeech-asr-corpus", "LibriSpeech"
+            ) if layout == "nested_datasets" else os.path.join(prefix, "librispeech-asr-corpus", "LibriSpeech")
+            _touch(
+                os.path.join(ls_root, "train-clean-100", "103", "1240", "103-1240.trans.txt"),
+                "103-1240-0000 HELLO WORLD\n",
+            )
+            _touch(
+                os.path.join(ls_root, "train-clean-100", "103", "1240", "103-1240-0000.flac"),
+                "fakeflac",
+            )
+
+            ucf_root = os.path.join(
+                prefix, "matthewjansen", "ucf101-action-recognition"
+            ) if layout == "nested_datasets" else os.path.join(prefix, "ucf101-action-recognition")
+            _touch(
+                os.path.join(ucf_root, "train", "ApplyEyeMakeup", "v_ApplyEyeMakeup_g01_c01.avi"),
+                "fakeavi",
+            )
+            _touch(
+                os.path.join(ucf_root, "train", "Archery", "v_Archery_g01_c01.avi"),
+                "fakeavi",
+            )
+            _touch(os.path.join(ucf_root, "train.csv"), "clip_name,label\n")
+
+            found_coco = auto_find_dataset_dir("object_detection", search_roots=[tmp])
+            assert os.path.abspath(found_coco) == os.path.abspath(coco_root), (layout, found_coco)
+            coco_ds = COCODetectionRealDataset(found_coco, max_samples=10)
+            assert len(coco_ds) == 1
+            assert coco_ds.stage_annotation_parse(0)["labels"] == [3]
+
+            found_cs = auto_find_dataset_dir("semantic_segmentation", search_roots=[tmp])
+            assert os.path.abspath(found_cs) == os.path.abspath(cs_root), (layout, found_cs)
+            cs_ds = CityscapesRealDataset(found_cs, max_samples=10)
+            assert len(cs_ds) == 2 and cs_ds.layout_mode == "paired_side_by_side"
+
+            found_ls = auto_find_dataset_dir("audio_transcription", search_roots=[tmp])
+            assert os.path.abspath(found_ls) == os.path.abspath(ls_root), (layout, found_ls)
+            ls_ds = LibriSpeechRealDataset(found_ls, max_samples=10, smoke_test=False)
+            assert len(ls_ds) == 1 and ls_ds.records[0]["text"] == "hello world"
+
+            found_ucf = auto_find_dataset_dir("video_classification", search_roots=[tmp])
+            assert os.path.abspath(found_ucf) == os.path.abspath(ucf_root), (layout, found_ucf)
+            ucf_ds = UCF101RealDataset(found_ucf, max_samples=10)
+            assert len(ucf_ds) == 2 and ucf_ds.num_classes == 2
+
+    # B. Also verify official Cityscapes & separated Cityscapes folder parsing
+    with tempfile.TemporaryDirectory() as tmp_official:
+        _touch(os.path.join(tmp_official, "leftImg8bit", "train", "aachen", "aachen_000000_000019_leftImg8bit.png"), "x")
+        _touch(os.path.join(tmp_official, "gtFine", "train", "aachen", "aachen_000000_000019_gtFine_labelIds.png"), "x")
+        ds_off = CityscapesRealDataset(tmp_official, max_samples=5)
+        assert len(ds_off) == 1 and ds_off.layout_mode == "official"
+
+    with tempfile.TemporaryDirectory() as tmp_sep:
+        _touch(os.path.join(tmp_sep, "train", "images", "frame_01.png"), "x")
+        _touch(os.path.join(tmp_sep, "train", "masks", "frame_01.png"), "x")
+        ds_sep = CityscapesRealDataset(tmp_sep, max_samples=5)
+        assert len(ds_sep) == 1 and ds_sep.layout_mode in ("separated_color", "separated_label")
 
 
 def main() -> None:
@@ -26,7 +131,7 @@ def main() -> None:
     ]
     for path in py_files:
         py_compile.compile(path, doraise=True)
-    print(f"[1/3] py_compile passed for all {len(py_files)} Python files in src/.")
+    print(f"[1/4] py_compile passed for all {len(py_files)} Python files in src/.")
 
     # 2. Unit-test BoundedStageCache across memory & disk tiers (LRU eviction + restart persistence)
     for tier in ("memory", "disk"):
@@ -57,9 +162,13 @@ def main() -> None:
             assert hit1_after and hit3_after, f"Expected k1 and k3 retained on tier={tier}"
             cache.clear()
             assert cache.stats()["entries"] == 0
-    print("[2/3] BoundedStageCache LRU eviction & capacity invariants passed (memory + disk).")
+    print("[2/4] BoundedStageCache LRU eviction & capacity invariants passed (memory + disk).")
 
-    # 3. Validate all 4 Kaggle .ipynb notebooks (nbformat v4 + expected task CLI flags)
+    # 3. Unit-test auto_find_dataset_dir (depth-4 Kaggle layout + legacy) & dataset parsers
+    _test_auto_discovery_and_loaders()
+    print("[3/4] Kaggle dataset depth-4 auto-discovery & multi-layout parsers passed.")
+
+    # 4. Validate all 4 Kaggle .ipynb notebooks (nbformat v4, repo URL, run_live, verified dataset URLs)
     nb_dir = os.path.join(PROJECT_ROOT, "notebooks")
     expected_nbs = {
         "01_kaggle_detection_coco.ipynb": "object_detection",
@@ -74,10 +183,16 @@ def main() -> None:
             nb = json.load(f)
         assert nb.get("nbformat") == 4
         assert len(nb.get("cells", [])) == 6
+        cell0 = "".join(nb["cells"][0].get("source", []))
+        _, expected_url = RECOMMENDED_KAGGLE_DATASETS[task_id]
+        assert expected_url in cell0, f"Missing verified Kaggle URL in {fn}"
         joined = "\n".join("".join(c.get("source", [])) for c in nb["cells"])
-        assert f"--task {task_id}" in joined
+        assert "yulN0X/cloudcomputing_project.git" in joined
+        assert "run_live(" in joined
+        assert "--data-dir" in joined
+        assert f"'--task', '{task_id}'" in joined
         assert "--smoke-test" in joined
-    print(f"[3/3] Validated all {len(expected_nbs)} Kaggle notebooks (nbformat v4).")
+    print(f"[4/4] Validated all {len(expected_nbs)} Kaggle notebooks (nbformat v4 + streaming + URLs).")
     print("ALL KAGGLE COMPONENT CHECKS PASSED SUCCESSFULLY.")
 
 

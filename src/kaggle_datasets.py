@@ -23,58 +23,182 @@ DATASET_KEYWORDS: Dict[str, Tuple[str, ...]] = {
     "video_classification": ("ucf101", "ucf-101", "action-recognition"),
 }
 
+RECOMMENDED_KAGGLE_DATASETS: Dict[str, Tuple[str, str]] = {
+    "object_detection": (
+        "awsaf49/coco-2017-dataset",
+        "https://www.kaggle.com/datasets/awsaf49/coco-2017-dataset",
+    ),
+    "semantic_segmentation": (
+        "dansbecker/cityscapes-image-pairs",
+        "https://www.kaggle.com/datasets/dansbecker/cityscapes-image-pairs",
+    ),
+    "audio_transcription": (
+        "pypiahmad/librispeech-asr-corpus",
+        "https://www.kaggle.com/datasets/pypiahmad/librispeech-asr-corpus",
+    ),
+    "video_classification": (
+        "matthewjansen/ucf101-action-recognition",
+        "https://www.kaggle.com/datasets/matthewjansen/ucf101-action-recognition",
+    ),
+}
 
-def auto_find_dataset_dir(task_id: str, explicit_dir: Optional[str] = None) -> str:
-    """Locate dataset directory automatically under /kaggle/input or explicit path."""
+
+def _has_ucf_avi_children(train_dir: str) -> bool:
+    """Return True when train_dir contains class subfolders holding .avi/.mp4/.mkv clips."""
+    if not os.path.isdir(train_dir):
+        return False
+    try:
+        children = os.listdir(train_dir)
+    except OSError:
+        return False
+    for child in children[:25]:
+        cpath = os.path.join(train_dir, child)
+        if not os.path.isdir(cpath):
+            continue
+        try:
+            for fn in os.listdir(cpath)[:10]:
+                if fn.lower().endswith((".avi", ".mp4", ".mkv")):
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def auto_find_dataset_dir(
+    task_id: str,
+    explicit_dir: Optional[str] = None,
+    search_roots: Optional[List[str]] = None,
+) -> str:
+    """Locate dataset directory automatically under /kaggle/input (depth <= 4) or explicit path."""
     if explicit_dir and explicit_dir != "auto":
         if not os.path.exists(explicit_dir):
             raise FileNotFoundError(f"Explicit --data-dir not found: {explicit_dir}")
         return explicit_dir
 
-    search_roots = ["/kaggle/input", os.path.expanduser("~/datasets"), "./data"]
+    roots = (
+        search_roots
+        if search_roots is not None
+        else ["/kaggle/input", os.path.expanduser("~/datasets"), "./data"]
+    )
     keywords = DATASET_KEYWORDS.get(task_id, (task_id,))
+    candidates: List[Tuple[int, int, str]] = []  # (score, -depth, path)
 
-    for root in search_roots:
+    for root in roots:
         if not os.path.isdir(root):
             continue
-        entries = sorted(os.listdir(root))
-        for entry in entries:
-            full = os.path.join(root, entry)
-            if os.path.isdir(full) and any(kw in entry.lower() for kw in keywords):
-                return full
-        # Fallback: scan one level deeper inside /kaggle/input
-        for entry in entries:
-            full = os.path.join(root, entry)
-            if os.path.isdir(full):
-                for sub in sorted(os.listdir(full)):
-                    sub_full = os.path.join(full, sub)
-                    if os.path.isdir(sub_full) and any(kw in sub.lower() for kw in keywords):
-                        return sub_full
+        root_norm = os.path.normpath(root)
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+            dir_set = set(dirnames)
+            file_set = set(filenames)
+            rel = os.path.relpath(dirpath, root_norm)
+            depth = 0 if rel == "." else rel.count(os.sep) + 1
+            if depth >= 4:
+                dirnames[:] = []
+
+            base = os.path.basename(os.path.normpath(dirpath))
+            base_low = base.lower()
+            path_low = dirpath.lower()
+
+            if task_id == "object_detection":
+                if "annotations" in dir_set and ("train2017" in dir_set or "val2017" in dir_set):
+                    candidates.append((110, -depth, dirpath))
+                elif "coco2017" in dir_set:
+                    candidates.append((105, -(depth + 1), os.path.join(dirpath, "coco2017")))
+                elif "instances_train2017.json" in file_set or "instances_val2017.json" in file_set:
+                    cand = os.path.dirname(dirpath) if base_low == "annotations" else dirpath
+                    cand_depth = max(0, depth - 1) if base_low == "annotations" else depth
+                    candidates.append((100, -cand_depth, cand))
+
+            elif task_id == "semantic_segmentation":
+                if "leftImg8bit" in dir_set and "gtFine" in dir_set:
+                    candidates.append((110, -depth, dirpath))
+                elif base_low == "cityscapes_data" and "train" in dir_set:
+                    candidates.append((108, -depth, dirpath))
+                elif "train" in dir_set and any(kw in path_low for kw in ("cityscapes", "cityscape")):
+                    candidates.append((105, -depth, dirpath))
+
+            elif task_id == "audio_transcription":
+                if any(
+                    marker in dir_set
+                    for marker in ("train-clean-100", "train-clean-360", "dev-clean", "test-clean")
+                ):
+                    candidates.append((110, -depth, dirpath))
+                elif "LibriSpeech" in dir_set:
+                    candidates.append((105, -(depth + 1), os.path.join(dirpath, "LibriSpeech")))
+                elif any(fn.endswith(".trans.txt") for fn in filenames):
+                    candidates.append((100, -depth, dirpath))
+
+            elif task_id == "video_classification":
+                has_splits = any(s in dir_set for s in ("validation", "val", "test")) or (
+                    "train.csv" in file_set
+                )
+                if (
+                    "train" in dir_set
+                    and has_splits
+                    and any(kw in path_low for kw in ("ucf101", "ucf-101", "action-recognition", "ucf"))
+                ):
+                    candidates.append((110, -depth, dirpath))
+                elif "train" in dir_set and _has_ucf_avi_children(os.path.join(dirpath, "train")):
+                    candidates.append((105, -depth, dirpath))
+
+            # Fallback folder-name keyword match (ignoring root itself and 'datasets' container)
+            if (
+                os.path.normpath(dirpath) != root_norm
+                and base_low != "datasets"
+                and any(kw in base_low for kw in keywords)
+            ):
+                candidates.append((50, -depth, dirpath))
+
+    if candidates:
+        candidates.sort(key=lambda item: (item[0], item[1], item[2]), reverse=True)
+        return candidates[0][2]
 
     if task_id == "audio_transcription":
         # LibriSpeech supports automatic fallback download via torchaudio
         return "/tmp/librispeech_dl"
 
+    slug, url = RECOMMENDED_KAGGLE_DATASETS.get(task_id, ("<owner>/<dataset>", "https://www.kaggle.com/datasets"))
     raise FileNotFoundError(
-        f"Could not auto-detect dataset for '{task_id}' under {search_roots}. "
-        f"Attach the dataset via Kaggle '+ Add Input' or pass --data-dir."
+        f"Could not auto-detect dataset for '{task_id}' under {roots}. "
+        f"Attach '{slug}' ({url}) via Kaggle '+ Add Input' or pass --data-dir."
     )
 
 
 def _find_first_file(root: str, target_names: Tuple[str, ...]) -> Optional[str]:
-    for dirpath, _, filenames in os.walk(root):
-        for fn in filenames:
-            if fn in target_names:
-                return os.path.join(dirpath, fn)
-    return None
+    """Find first file matching target_names, strictly honoring target_names priority order."""
+    best_rank: Optional[int] = None
+    best_path: Optional[str] = None
+    rank_map = {name: i for i, name in enumerate(target_names)}
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames.sort()
+        for fn in sorted(filenames):
+            if fn in rank_map:
+                rank = rank_map[fn]
+                if best_rank is None or rank < best_rank:
+                    best_rank = rank
+                    best_path = os.path.join(dirpath, fn)
+                    if best_rank == 0:
+                        return best_path
+    return best_path
 
 
 def _find_first_dir(root: str, target_names: Tuple[str, ...]) -> Optional[str]:
+    """Find first directory matching target_names, strictly honoring target_names priority order."""
+    best_rank: Optional[int] = None
+    best_path: Optional[str] = None
+    rank_map = {name: i for i, name in enumerate(target_names)}
     for dirpath, dirnames, _ in os.walk(root):
+        dirnames.sort()
         for dn in dirnames:
-            if dn in target_names:
-                return os.path.join(dirpath, dn)
-    return None
+            if dn in rank_map:
+                rank = rank_map[dn]
+                if best_rank is None or rank < best_rank:
+                    best_rank = rank
+                    best_path = os.path.join(dirpath, dn)
+                    if best_rank == 0:
+                        return best_path
+    return best_path
 
 
 class COCODetectionRealDataset:
@@ -112,6 +236,7 @@ class COCODetectionRealDataset:
             raise FileNotFoundError(f"No COCO train2017/val2017 folder found in {data_dir}")
         self.img_dir = img_dir
         self.ann_path = ann_path
+        self.layout_mode = f"coco_{'val2017' if prefer_val else 'train2017'}"
 
         with open(ann_path, "r", encoding="utf-8") as f:
             coco = json.load(f)
@@ -119,6 +244,9 @@ class COCODetectionRealDataset:
         anns_by_img: Dict[int, List[Dict[str, Any]]] = {}
         for ann in coco.get("annotations", []):
             if ann.get("iscrowd", 0) == 1:
+                continue
+            cat_id = int(ann.get("category_id", 0))
+            if not (1 <= cat_id <= 90):
                 continue
             bbox = ann.get("bbox", [0, 0, 0, 0])
             if bbox[2] >= 4.0 and bbox[3] >= 4.0:
@@ -203,7 +331,7 @@ class COCODetectionRealDataset:
         }
 
 
-# 19 standard Cityscapes palette RGB colors (classes 0..18) for paired-image quantization
+# 19 standard Cityscapes palette RGB colors (classes 0..18) for color-mask quantization
 _CITYSCAPES_PALETTE = [
     (128, 64, 128),   # road
     (244, 35, 232),   # sidewalk
@@ -227,8 +355,23 @@ _CITYSCAPES_PALETTE = [
 ]
 
 
+def _quantize_rgb_mask(mask_rgb_pil, target_w: int, target_h: int):
+    """Quantize a PIL RGB segmentation mask into Cityscapes 19 trainId classes (0..18)."""
+    import numpy as np
+    import torch
+    from PIL import Image
+
+    mask_rgb = mask_rgb_pil.convert("RGB").resize((target_w, target_h), Image.NEAREST)
+    arr = np.asarray(mask_rgb, dtype=np.int32)
+    palette = np.array(_CITYSCAPES_PALETTE, dtype=np.int32)  # [19, 3]
+    diff = arr[:, :, None, :] - palette[None, None, :, :]
+    dist2 = np.sum(diff * diff, axis=-1)
+    train_ids = np.argmin(dist2, axis=-1).astype(np.int64)
+    return torch.from_numpy(train_ids)
+
+
 class CityscapesRealDataset:
-    """Cityscapes real semantic segmentation loader (official or paired Kaggle format)."""
+    """Cityscapes real semantic segmentation loader (official, separated, or Pix2Pix paired)."""
 
     STAGE_META = [
         {"name": "class_lut_lookup", "reusable": True, "is_model_compute": False},
@@ -249,7 +392,7 @@ class CityscapesRealDataset:
         self.width = width
         self.records: List[Dict[str, Any]] = []
 
-        # Layout A: Official Cityscapes (leftImg8bit + gtFine)
+        # Layout A: Official Cityscapes (leftImg8bit + gtFine labelIds or color fallback)
         left_dir = _find_first_dir(data_dir, ("leftImg8bit",))
         gt_dir = _find_first_dir(data_dir, ("gtFine",))
         if left_dir and gt_dir:
@@ -258,27 +401,81 @@ class CityscapesRealDataset:
                 split_gt = os.path.join(gt_dir, split)
                 if not os.path.isdir(split_left) or not os.path.isdir(split_gt):
                     continue
-                for dirpath, _, filenames in os.walk(split_left):
+                for dirpath, dirnames, filenames in os.walk(split_left):
+                    dirnames.sort()
                     rel = os.path.relpath(dirpath, split_left)
-                    for fn in filenames:
+                    for fn in sorted(filenames):
                         if fn.endswith("_leftImg8bit.png"):
                             stem = fn[: -len("_leftImg8bit.png")]
-                            mask_fn = f"{stem}_gtFine_labelIds.png"
-                            mask_path = os.path.join(split_gt, rel, mask_fn)
-                            if os.path.exists(mask_path):
+                            label_path = os.path.join(split_gt, rel, f"{stem}_gtFine_labelIds.png")
+                            color_path = os.path.join(split_gt, rel, f"{stem}_gtFine_color.png")
+                            if os.path.exists(label_path):
                                 self.records.append(
                                     {
                                         "id": stem,
                                         "mode": "official",
                                         "img_path": os.path.join(dirpath, fn),
-                                        "mask_path": mask_path,
+                                        "mask_path": label_path,
+                                    }
+                                )
+                            elif os.path.exists(color_path):
+                                self.records.append(
+                                    {
+                                        "id": stem,
+                                        "mode": "official_color",
+                                        "img_path": os.path.join(dirpath, fn),
+                                        "mask_path": color_path,
                                     }
                                 )
 
-        # Layout B: Kaggle side-by-side paired RGB+mask images (train/*.jpg or *.png)
+        # Layout B: Separated images/ + masks/ directories (e.g. shuvoalok/cityscapes)
         if not self.records:
-            train_dir = _find_first_dir(data_dir, ("train",)) or data_dir
-            for dirpath, _, filenames in os.walk(train_dir):
+            train_root = _find_first_dir(data_dir, ("train", "Train")) or data_dir
+            img_sub = _find_first_dir(train_root, ("images", "image", "img", "imgs"))
+            mask_sub = _find_first_dir(train_root, ("masks", "mask", "labels", "label"))
+            if img_sub is None or mask_sub is None:
+                img_sub = _find_first_dir(data_dir, ("images", "image", "img", "imgs"))
+                mask_sub = _find_first_dir(data_dir, ("masks", "mask", "labels", "label"))
+            if img_sub and mask_sub and os.path.abspath(img_sub) != os.path.abspath(mask_sub):
+                mask_by_stem: Dict[str, str] = {}
+                for dirpath, dirnames, filenames in os.walk(mask_sub):
+                    dirnames.sort()
+                    for fn in sorted(filenames):
+                        if fn.lower().endswith((".png", ".jpg", ".jpeg")):
+                            mask_by_stem[os.path.splitext(fn)[0]] = os.path.join(dirpath, fn)
+                for dirpath, dirnames, filenames in os.walk(img_sub):
+                    dirnames.sort()
+                    for fn in sorted(filenames):
+                        if fn.lower().endswith((".png", ".jpg", ".jpeg")):
+                            stem = os.path.splitext(fn)[0]
+                            mpath = mask_by_stem.get(stem)
+                            if mpath is None:
+                                continue
+                            mode = "separated_color"
+                            try:
+                                from PIL import Image
+
+                                with Image.open(mpath) as probe:
+                                    if probe.mode in ("L", "P", "I", "1"):
+                                        mode = "separated_label"
+                            except Exception:
+                                mode = "separated_color"
+                            self.records.append(
+                                {
+                                    "id": f"{stem}_{len(self.records)}",
+                                    "mode": mode,
+                                    "img_path": os.path.join(dirpath, fn),
+                                    "mask_path": mpath,
+                                }
+                            )
+
+        # Layout C: Side-by-side paired RGB+mask images (dansbecker/cityscapes-image-pairs, balraj98)
+        if not self.records:
+            cs_data_dir = _find_first_dir(data_dir, ("cityscapes_data",))
+            search_base = cs_data_dir or data_dir
+            paired_dir = _find_first_dir(search_base, ("train", "val")) or search_base
+            for dirpath, dirnames, filenames in os.walk(paired_dir):
+                dirnames.sort()
                 for fn in sorted(filenames):
                     if fn.lower().endswith((".jpg", ".jpeg", ".png")):
                         self.records.append(
@@ -295,6 +492,7 @@ class CityscapesRealDataset:
         self.records = self.records[:max_samples]
         if not self.records:
             raise RuntimeError(f"Zero Cityscapes images discovered in {data_dir}")
+        self.layout_mode = self.records[0]["mode"]
 
         # Standard Cityscapes labelId -> trainId (0..18, 255 ignore)
         self._id_to_trainid = {
@@ -339,7 +537,8 @@ class CityscapesRealDataset:
         from PIL import Image
 
         rec = self.records[idx]
-        if rec["mode"] == "official":
+        mode = rec["mode"]
+        if mode == "official":
             with Image.open(rec["mask_path"]) as m:
                 m = m.resize((self.width, self.height), Image.NEAREST)
                 raw = np.asarray(m, dtype=np.int64)
@@ -348,18 +547,81 @@ class CityscapesRealDataset:
                 out[raw == k] = v
             return torch.from_numpy(out)
 
+        if mode == "separated_label":
+            with Image.open(rec["mask_path"]) as m:
+                m = m.resize((self.width, self.height), Image.NEAREST)
+                raw = np.asarray(m, dtype=np.int64)
+            # Support masks already encoded as 0..18 OR raw Cityscapes labelIds (7..33)
+            if int(raw.max()) <= 18:
+                out = np.where((raw >= 0) & (raw <= 18), raw, 255).astype(np.int64)
+            else:
+                out = np.full_like(raw, 255, dtype=np.int64)
+                for k, v in self._id_to_trainid.items():
+                    out[raw == k] = v
+            return torch.from_numpy(out)
+
         with Image.open(rec["mask_path"]) as im:
-            im = im.convert("RGB")
-            w, h = im.size
-            mask_rgb = im.crop((w // 2, 0, w, h)).resize(
-                (self.width, self.height), Image.NEAREST
-            )
-            arr = np.asarray(mask_rgb, dtype=np.int32)
-        palette = np.array(_CITYSCAPES_PALETTE, dtype=np.int32)  # [19, 3]
-        diff = arr[:, :, None, :] - palette[None, None, :, :]
-        dist2 = np.sum(diff * diff, axis=-1)
-        train_ids = np.argmin(dist2, axis=-1).astype(np.int64)
-        return torch.from_numpy(train_ids)
+            if mode == "paired_side_by_side":
+                w, h = im.size
+                im = im.crop((w // 2, 0, w, h))
+            return _quantize_rgb_mask(im, self.width, self.height)
+
+
+def _scan_librispeech_dir(
+    root_dir: str,
+    limit: int,
+    smoke_test: bool,
+) -> List[Dict[str, str]]:
+    """Scan LibriSpeech tree prioritizing clean splits and stopping early once limit is reached."""
+    if not os.path.isdir(root_dir):
+        return []
+
+    split_priority = (
+        ("dev-clean", "test-clean", "train-clean-100", "train-clean-360")
+        if smoke_test
+        else ("train-clean-100", "train-clean-360", "dev-clean", "test-clean")
+    )
+    scan_roots: List[str] = []
+    seen_roots: set[str] = set()
+    for split_name in split_priority:
+        cand = _find_first_dir(root_dir, (split_name,))
+        if cand and os.path.abspath(cand) not in seen_roots:
+            scan_roots.append(cand)
+            seen_roots.add(os.path.abspath(cand))
+    if os.path.abspath(root_dir) not in seen_roots:
+        scan_roots.append(root_dir)
+
+    records: List[Dict[str, str]] = []
+    seen_ids: set[str] = set()
+
+    for sroot in scan_roots:
+        for dirpath, dirnames, filenames in os.walk(sroot):
+            dirnames.sort()
+            trans_files = [fn for fn in sorted(filenames) if fn.endswith(".trans.txt")]
+            if not trans_files:
+                continue
+            transcripts: Dict[str, str] = {}
+            for tf_name in trans_files:
+                with open(os.path.join(dirpath, tf_name), "r", encoding="utf-8") as tf:
+                    for line in tf:
+                        parts = line.strip().split(" ", 1)
+                        if len(parts) == 2:
+                            transcripts[parts[0]] = parts[1].strip().lower()
+            for fn in sorted(filenames):
+                if fn.lower().endswith((".flac", ".wav")):
+                    utt_id = os.path.splitext(fn)[0]
+                    if utt_id in transcripts and utt_id not in seen_ids:
+                        seen_ids.add(utt_id)
+                        records.append(
+                            {
+                                "id": utt_id,
+                                "audio_path": os.path.join(dirpath, fn),
+                                "text": transcripts[utt_id],
+                            }
+                        )
+                        if len(records) >= limit:
+                            return records
+    return records
 
 
 class LibriSpeechRealDataset:
@@ -381,29 +643,9 @@ class LibriSpeechRealDataset:
         self.data_dir = data_dir
         self.sample_rate = 16000
         self.max_audio_samples = 16000 * 12  # 12s cap for clean batching on T4
-        self.records: List[Dict[str, str]] = []
-
-        # Discover .trans.txt transcripts + .flac/.wav audio files
-        transcripts: Dict[str, str] = {}
-        audio_files: Dict[str, str] = {}
-        if os.path.isdir(data_dir):
-            for dirpath, _, filenames in os.walk(data_dir):
-                for fn in filenames:
-                    if fn.endswith(".trans.txt"):
-                        with open(os.path.join(dirpath, fn), "r", encoding="utf-8") as tf:
-                            for line in tf:
-                                parts = line.strip().split(" ", 1)
-                                if len(parts) == 2:
-                                    transcripts[parts[0]] = parts[1].strip().lower()
-                    elif fn.lower().endswith((".flac", ".wav")):
-                        utt_id = os.path.splitext(fn)[0]
-                        audio_files[utt_id] = os.path.join(dirpath, fn)
-
-        for utt_id, apath in audio_files.items():
-            if utt_id in transcripts:
-                self.records.append(
-                    {"id": utt_id, "audio_path": apath, "text": transcripts[utt_id]}
-                )
+        scan_limit = max(max_samples * 2, 200)
+        self.records = _scan_librispeech_dir(data_dir, limit=scan_limit, smoke_test=smoke_test)
+        self.layout_mode = "kaggle_mounted_librispeech" if self.records else "openslr_fallback"
 
         # Fallback: official OpenSLR download via torchaudio if local mirror has no .trans.txt
         if not self.records:
@@ -412,24 +654,9 @@ class LibriSpeechRealDataset:
             dl_root = "/tmp/librispeech_dl"
             os.makedirs(dl_root, exist_ok=True)
             subset = "dev-clean" if smoke_test else "train-clean-100"
-            ds = torchaudio.datasets.LIBRISPEECH(root=dl_root, url=subset, download=True)
-            for i in range(min(len(ds), max_samples)):
-                rel_path = ds._walker[i]
-                full_flac = os.path.join(ds._path, rel_path + ds._ext_audio)
-                fileid = os.path.basename(rel_path)
-                speaker, chapter, _ = fileid.split("-")
-                trans_file = os.path.join(
-                    ds._path, speaker, chapter, f"{speaker}-{chapter}{ds._ext_txt}"
-                )
-                txt = ""
-                if os.path.exists(trans_file):
-                    with open(trans_file, "r", encoding="utf-8") as f:
-                        for line in f:
-                            if line.startswith(fileid + " "):
-                                txt = line.split(" ", 1)[1].strip().lower()
-                                break
-                if os.path.exists(full_flac) and txt:
-                    self.records.append({"id": fileid, "audio_path": full_flac, "text": txt})
+            torchaudio.datasets.LIBRISPEECH(root=dl_root, url=subset, download=True)
+            self.records = _scan_librispeech_dir(dl_root, limit=scan_limit, smoke_test=smoke_test)
+            self.layout_mode = f"openslr_{subset}"
 
         rng = random.Random(seed)
         rng.shuffle(self.records)
@@ -481,7 +708,15 @@ class LibriSpeechRealDataset:
         import torch
         import torchaudio
 
-        wav, sr = torchaudio.load(self.records[idx]["audio_path"])
+        audio_path = self.records[idx]["audio_path"]
+        try:
+            wav, sr = torchaudio.load(audio_path)
+        except Exception:
+            import soundfile as sf
+
+            data, sr = sf.read(audio_path, dtype="float32", always_2d=True)
+            wav = torch.from_numpy(data.T.copy())
+
         if wav.shape[0] > 1:
             wav = wav.mean(dim=0, keepdim=True)
         if sr != self.sample_rate:
@@ -535,7 +770,8 @@ class UCF101RealDataset:
 
         search_root = _find_first_dir(data_dir, ("train", "Train")) or data_dir
         video_items: List[Tuple[str, str]] = []
-        for dirpath, _, filenames in os.walk(search_root):
+        for dirpath, dirnames, filenames in os.walk(search_root):
+            dirnames.sort()
             cls_name = os.path.basename(dirpath)
             for fn in sorted(filenames):
                 if fn.lower().endswith((".avi", ".mp4", ".mkv")):
@@ -543,11 +779,28 @@ class UCF101RealDataset:
 
         # Fallback if train/ contained metadata rather than videos
         if not video_items:
-            for dirpath, _, filenames in os.walk(data_dir):
+            for dirpath, dirnames, filenames in os.walk(data_dir):
+                dirnames.sort()
                 cls_name = os.path.basename(dirpath)
                 for fn in sorted(filenames):
                     if fn.lower().endswith((".avi", ".mp4", ".mkv")):
                         video_items.append((os.path.join(dirpath, fn), cls_name))
+
+        # Handle flat mirrors where videos live in one folder using v_<ClassName>_gXX_cXX.avi
+        raw_classes = {c for _, c in video_items}
+        if len(raw_classes) <= 1 and video_items:
+            parsed_items: List[Tuple[str, str]] = []
+            for p, orig_c in video_items:
+                bn = os.path.basename(p)
+                parts = bn.split("_")
+                if bn.startswith("v_") and len(parts) >= 3:
+                    parsed_items.append((p, parts[1]))
+                else:
+                    parsed_items.append((p, orig_c))
+            video_items = parsed_items
+            self.layout_mode = "ucf101_filename_classes"
+        else:
+            self.layout_mode = "ucf101_split_folders"
 
         classes = sorted({c for _, c in video_items})
         self.class_to_idx = {c: i for i, c in enumerate(classes)}
@@ -592,6 +845,17 @@ class UCF101RealDataset:
                 ok, frame = cap.read()
                 if ok and frame is not None:
                     frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+        else:
+            seq_frames = []
+            max_probe = self.num_frames * 2
+            while len(seq_frames) < max_probe:
+                ok, frame = cap.read()
+                if not ok or frame is None:
+                    break
+                seq_frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+            if seq_frames:
+                sel = np.linspace(0, len(seq_frames) - 1, min(self.num_frames, len(seq_frames)), dtype=int)
+                frames = [seq_frames[int(i)] for i in sel]
         cap.release()
         while len(frames) < self.num_frames:
             if frames:
