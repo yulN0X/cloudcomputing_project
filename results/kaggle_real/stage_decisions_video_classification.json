@@ -1,0 +1,41 @@
+{
+  "task_id": "video_classification",
+  "budget_mb": 700.0,
+  "used_budget_mb": 0.0,
+  "dp_runtime_ms": 0.003,
+  "selected_stages": [],
+  "decisions": [
+    {
+      "stage_name": "label_index_lookup",
+      "accepted": false,
+      "reason": "too_short_absolute",
+      "profiled_mean_ms": 0.01280021303630616,
+      "predicted_benefit_ms": -2.058771786258668,
+      "size_mb": 1.0
+    },
+    {
+      "stage_name": "video_decode_frames",
+      "accepted": false,
+      "reason": "exceeds_budget",
+      "profiled_mean_ms": 434.32376918543537,
+      "predicted_benefit_ms": 301.82470718399213,
+      "size_mb": 2046.7881774902344
+    },
+    {
+      "stage_name": "clip_resize_normalize",
+      "accepted": false,
+      "reason": "too_short_relative",
+      "profiled_mean_ms": 23.851513192959604,
+      "predicted_benefit_ms": 18.352867191162435,
+      "size_mb": 551.9718933105469
+    },
+    {
+      "stage_name": "model_forward_backward",
+      "accepted": false,
+      "reason": "non_reusable",
+      "profiled_mean_ms": 88.59043949124245,
+      "predicted_benefit_ms": 0.0,
+      "size_mb": 0.0
+    }
+  ]
+}

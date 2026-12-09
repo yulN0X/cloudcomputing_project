@@ -1,0 +1,71 @@
+{
+  "task_id": "video_classification",
+  "policies": {
+    "epoch_no_cache": {
+      "total_completion_s": {
+        "mean": 325.798,
+        "std": 21.41
+      },
+      "checkpoint_write_s": 5.259,
+      "recovery_replay_s": 35.089,
+      "cache_io_s": 0.0,
+      "cache_hits_mean": 0,
+      "cache_evictions_mean": 0
+    },
+    "static_young_no_cache": {
+      "total_completion_s": {
+        "mean": 321.21,
+        "std": 22.678
+      },
+      "checkpoint_write_s": 15.4,
+      "recovery_replay_s": 30.522,
+      "cache_io_s": 0.0,
+      "cache_hits_mean": 0,
+      "cache_evictions_mean": 0
+    },
+    "naive_cache_all": {
+      "total_completion_s": {
+        "mean": 330.032,
+        "std": 24.246
+      },
+      "checkpoint_write_s": 18.161,
+      "recovery_replay_s": 25.011,
+      "cache_io_s": 31.949,
+      "cache_hits_mean": 329,
+      "cache_evictions_mean": 5384
+    },
+    "dynamic_stage_aware": {
+      "total_completion_s": {
+        "mean": 308.944,
+        "std": 13.829
+      },
+      "checkpoint_write_s": 19.826,
+      "recovery_replay_s": 19.284,
+      "cache_io_s": 0.0,
+      "cache_hits_mean": 0,
+      "cache_evictions_mean": 0
+    },
+    "ablation_no_warmup_isolator": {
+      "total_completion_s": {
+        "mean": 316.603,
+        "std": 14.429
+      },
+      "checkpoint_write_s": 20.793,
+      "recovery_replay_s": 21.66,
+      "cache_io_s": 0.0,
+      "cache_hits_mean": 0,
+      "cache_evictions_mean": 0
+    },
+    "ablation_static_ckpt_interval": {
+      "total_completion_s": {
+        "mean": 318.218,
+        "std": 24.701
+      },
+      "checkpoint_write_s": 15.579,
+      "recovery_replay_s": 29.87,
+      "cache_io_s": 0.0,
+      "cache_hits_mean": 0,
+      "cache_evictions_mean": 0
+    }
+  }
+}
