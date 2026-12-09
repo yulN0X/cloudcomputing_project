@@ -1,0 +1,43 @@
+{
+  "task_id": "audio_transcription",
+  "budget_mb": 650.0,
+  "used_budget_mb": 587.862548828125,
+  "dp_runtime_ms": 0.0342,
+  "selected_stages": [
+    "mel_spectrogram_extract"
+  ],
+  "decisions": [
+    {
+      "stage_name": "transcript_tokenize",
+      "accepted": false,
+      "reason": "too_short_absolute",
+      "profiled_mean_ms": 2.2786285062657923,
+      "predicted_benefit_ms": -0.26527549378343185,
+      "size_mb": 1.695556640625
+    },
+    {
+      "stage_name": "audio_decode_resample",
+      "accepted": true,
+      "reason": "accepted_for_dp",
+      "profiled_mean_ms": 40.47908628935685,
+      "predicted_benefit_ms": 32.42988228966707,
+      "size_mb": 470.675048828125
+    },
+    {
+      "stage_name": "mel_spectrogram_extract",
+      "accepted": true,
+      "reason": "accepted_for_dp",
+      "profiled_mean_ms": 63.13342975949692,
+      "predicted_benefit_ms": 53.60824511552295,
+      "size_mb": 587.862548828125
+    },
+    {
+      "stage_name": "model_forward_backward",
+      "accepted": false,
+      "reason": "non_reusable",
+      "profiled_mean_ms": 145.72054851055225,
+      "predicted_benefit_ms": 0.0,
+      "size_mb": 0.0
+    }
+  ]
+}

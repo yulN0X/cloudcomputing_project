@@ -1,0 +1,71 @@
+{
+  "task_id": "audio_transcription",
+  "policies": {
+    "epoch_no_cache": {
+      "total_completion_s": {
+        "mean": 228.884,
+        "std": 71.209
+      },
+      "checkpoint_write_s": 9.985,
+      "recovery_replay_s": 49.727,
+      "cache_io_s": 0.0,
+      "cache_hits_mean": 0,
+      "cache_evictions_mean": 0
+    },
+    "static_young_no_cache": {
+      "total_completion_s": {
+        "mean": 194.297,
+        "std": 8.524
+      },
+      "checkpoint_write_s": 20.07,
+      "recovery_replay_s": 7.579,
+      "cache_io_s": 0.0,
+      "cache_hits_mean": 0,
+      "cache_evictions_mean": 0
+    },
+    "naive_cache_all": {
+      "total_completion_s": {
+        "mean": 188.417,
+        "std": 10.22
+      },
+      "checkpoint_write_s": 21.199,
+      "recovery_replay_s": 11.86,
+      "cache_io_s": 9.251,
+      "cache_hits_mean": 3268.3,
+      "cache_evictions_mean": 9068.7
+    },
+    "dynamic_stage_aware": {
+      "total_completion_s": {
+        "mean": 140.303,
+        "std": 14.194
+      },
+      "checkpoint_write_s": 17.897,
+      "recovery_replay_s": 7.624,
+      "cache_io_s": 3.144,
+      "cache_hits_mean": 4056,
+      "cache_evictions_mean": 0
+    },
+    "ablation_no_warmup_isolator": {
+      "total_completion_s": {
+        "mean": 140.437,
+        "std": 13.459
+      },
+      "checkpoint_write_s": 17.814,
+      "recovery_replay_s": 7.442,
+      "cache_io_s": 3.344,
+      "cache_hits_mean": 4061.3,
+      "cache_evictions_mean": 0
+    },
+    "ablation_static_ckpt_interval": {
+      "total_completion_s": {
+        "mean": 146.433,
+        "std": 8.018
+      },
+      "checkpoint_write_s": 20.342,
+      "recovery_replay_s": 10.626,
+      "cache_io_s": 3.308,
+      "cache_hits_mean": 4213.3,
+      "cache_evictions_mean": 0
+    }
+  }
+}
