@@ -1,0 +1,43 @@
+{
+  "task_id": "object_detection",
+  "budget_mb": 420.0,
+  "used_budget_mb": 360.7218933105469,
+  "dp_runtime_ms": 0.0174,
+  "selected_stages": [
+    "image_decode_resize"
+  ],
+  "decisions": [
+    {
+      "stage_name": "annotation_parse",
+      "accepted": false,
+      "reason": "too_short_absolute",
+      "profiled_mean_ms": 0.041151483062946984,
+      "predicted_benefit_ms": -1.9129225146317026,
+      "size_mb": 1.0
+    },
+    {
+      "stage_name": "image_decode_resize",
+      "accepted": true,
+      "reason": "accepted_for_dp",
+      "profiled_mean_ms": 36.66771218962789,
+      "predicted_benefit_ms": 31.390847490054824,
+      "size_mb": 360.7218933105469
+    },
+    {
+      "stage_name": "bbox_target_prep",
+      "accepted": false,
+      "reason": "too_short_absolute",
+      "profiled_mean_ms": 0.2261682428535777,
+      "predicted_benefit_ms": -1.4283377551226524,
+      "size_mb": 1.0
+    },
+    {
+      "stage_name": "model_forward_backward",
+      "accepted": false,
+      "reason": "non_reusable",
+      "profiled_mean_ms": 544.9392118799044,
+      "predicted_benefit_ms": 0.0,
+      "size_mb": 0.0
+    }
+  ]
+}
