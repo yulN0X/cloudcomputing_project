@@ -1,0 +1,71 @@
+{
+  "task_id": "semantic_segmentation",
+  "policies": {
+    "epoch_no_cache": {
+      "total_completion_s": {
+        "mean": 1142.565,
+        "std": 383.283
+      },
+      "checkpoint_write_s": 9.915,
+      "recovery_replay_s": 459.68,
+      "cache_io_s": 0.0,
+      "cache_hits_mean": 0,
+      "cache_evictions_mean": 0
+    },
+    "static_young_no_cache": {
+      "total_completion_s": {
+        "mean": 781.864,
+        "std": 54.594
+      },
+      "checkpoint_write_s": 67.386,
+      "recovery_replay_s": 53.996,
+      "cache_io_s": 0.0,
+      "cache_hits_mean": 0,
+      "cache_evictions_mean": 0
+    },
+    "naive_cache_all": {
+      "total_completion_s": {
+        "mean": 700.222,
+        "std": 10.416
+      },
+      "checkpoint_write_s": 70.491,
+      "recovery_replay_s": 48.394,
+      "cache_io_s": 4.85,
+      "cache_hits_mean": 771.7,
+      "cache_evictions_mean": 4289
+    },
+    "dynamic_stage_aware": {
+      "total_completion_s": {
+        "mean": 400.412,
+        "std": 27.886
+      },
+      "checkpoint_write_s": 42.014,
+      "recovery_replay_s": 36.689,
+      "cache_io_s": 1.135,
+      "cache_hits_mean": 1630.7,
+      "cache_evictions_mean": 0
+    },
+    "ablation_no_warmup_isolator": {
+      "total_completion_s": {
+        "mean": 395.762,
+        "std": 20.616
+      },
+      "checkpoint_write_s": 42.853,
+      "recovery_replay_s": 34.521,
+      "cache_io_s": 1.127,
+      "cache_hits_mean": 1612,
+      "cache_evictions_mean": 0
+    },
+    "ablation_static_ckpt_interval": {
+      "total_completion_s": {
+        "mean": 415.833,
+        "std": 16.676
+      },
+      "checkpoint_write_s": 68.088,
+      "recovery_replay_s": 31.034,
+      "cache_io_s": 1.125,
+      "cache_hits_mean": 1526.7,
+      "cache_evictions_mean": 0
+    }
+  }
+}
