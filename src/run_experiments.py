@@ -398,11 +398,11 @@ def main() -> None:
     )
     parser.add_argument(
         "--mode",
-        choices=["simulate", "torch"],
+        choices=["simulate", "kaggle", "demo"],
         default="simulate",
-        help="Execution mode: zero-dependency discrete-event simulator or PyTorch runner.",
+        help="Execution mode: 'simulate' (720-run matrix), 'demo' (custom wrapper demo), or 'kaggle' (CLI pointer).",
     )
-    parser.add_argument("--task", default="all", help="Task filter for --mode torch.")
+    parser.add_argument("--task", default="all", help="Task filter (for --mode kaggle reference).")
     parser.add_argument(
         "--quiet",
         action="store_true",
@@ -422,9 +422,19 @@ def main() -> None:
             verbose=not args.quiet,
             walkthrough=not args.no_walkthrough,
         )
+    elif args.mode == "demo":
+        import subprocess
+        import sys
+
+        demo_path = os.path.join(project_root, "examples", "custom_pipeline_demo.py")
+        subprocess.run([sys.executable, demo_path], check=True)
     else:
-        from .real_torch_adapter import run_torch_benchmarks
-        run_torch_benchmarks(task_name=args.task)
+        print(
+            "For real PyTorch GPU execution on the 4 multi-GB benchmarks, run:\n"
+            "  python3 -m src.kaggle_benchmark --task <object_detection|semantic_segmentation|audio_transcription|video_classification>\n"
+            "Or try the standalone custom-pipeline wrapper demo locally:\n"
+            "  python3 examples/custom_pipeline_demo.py"
+        )
 
 
 if __name__ == "__main__":

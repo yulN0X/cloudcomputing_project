@@ -1,0 +1,65 @@
+\documentclass[border=8pt]{standalone}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.18}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{cDyn}{HTML}{0F766E}
+\definecolor{cNoWarm}{HTML}{0EA5E9}
+\definecolor{cStatCkpt}{HTML}{7C3AED}
+\definecolor{cNaive}{HTML}{EA580C}
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[
+    group style={
+        group size=2 by 1,
+        horizontal sep=2.2cm,
+    },
+    width=8.0cm,
+    height=5.2cm,
+    xtick={1,2,3,4},
+    xticklabels={COCO, Cityscapes, LibriSpeech, UCF101},
+    xticklabel style={font=\footnotesize},
+    yticklabel style={font=\footnotesize},
+    ylabel style={font=\small},
+    title style={font=\small, yshift=-2pt},
+    ymajorgrids=true,
+    grid style={dashed, gray!30},
+]
+\nextgroupplot[
+    ybar=2pt,
+    bar width=8pt,
+    title={\textbf{(a) Relative Completion Time vs. Dynamic (1.00$\times$)}},
+    ylabel={Normalized Time ($\times$ Dynamic)},
+    ymin=0.80,
+    ymax=2.18,
+    xmin=0.45,
+    xmax=4.55,
+    legend style={at={(0.5,0.97)}, anchor=north, legend columns=2, font=\scriptsize, fill=white, fill opacity=0.9, draw=gray!50},
+]
+\addplot+[fill=cDyn, draw=cDyn!85!black] coordinates {(1,1.000) (2,1.000) (3,1.000) (4,1.000)};
+\addplot+[fill=cNoWarm, draw=cNoWarm!85!black] coordinates {(1,1.001) (2,0.988) (3,1.001) (4,1.025)};
+\addplot+[fill=cStatCkpt, draw=cStatCkpt!85!black] coordinates {(1,1.002) (2,1.039) (3,1.044) (4,1.030)};
+\addplot+[fill=cNaive, draw=cNaive!85!black] coordinates {(1,1.002) (2,1.749) (3,1.343) (4,1.068)};
+\draw[dashed, black!70, line width=0.7pt] (axis cs:0.45,1.0) -- (axis cs:4.55,1.0);
+\legend{Dynamic (Ours), w/o Warmup Isolator, w/o Dynamic Ckpt, Naive Cache-All}
+
+\nextgroupplot[
+    ybar=3pt,
+    bar width=14pt,
+    title={\textbf{(b) Bounded Cache LRU Evictions (Lower is Better)}},
+    ylabel={Mean LRU Evictions per Run},
+    ymin=0,
+    ymax=10800,
+    xmin=0.45,
+    xmax=4.55,
+    scaled y ticks=false,
+    yticklabel style={/pgf/number format/fixed, /pgf/number format/1000 sep={\mbox{,}}, font=\footnotesize},
+    legend style={at={(0.03,0.97)}, anchor=north west, legend columns=1, font=\scriptsize, fill=white, fill opacity=0.9, draw=gray!50},
+]
+\addplot+[fill=cNaive, draw=cNaive!85!black, nodes near coords, nodes near coords align={vertical}, every node near coord/.append style={font=\scriptsize, /pgf/number format/fixed, /pgf/number format/precision=0, /pgf/number format/1000 sep={\mbox{,}}}, every node near coord/.append style={text=cNaive!90!black}] coordinates {(1,0.0) (2,4289.0) (3,9068.7) (4,5384.0)};
+\addplot+[fill=cDyn,   draw=cDyn!85!black,   nodes near coords, nodes near coords align={vertical}, every node near coord/.append style={font=\scriptsize, /pgf/number format/fixed, /pgf/number format/precision=0, /pgf/number format/1000 sep={\mbox{,}}}, every node near coord/.append style={font=\scriptsize\bfseries, text=cDyn!90!black}] coordinates {(1,0.0) (2,0.0) (3,0.0) (4,0.0)};
+\legend{Naive Cache-All, Dynamic (Ours)}
+\end{groupplot}
+\end{tikzpicture}
+\end{document}

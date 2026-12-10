@@ -7,11 +7,13 @@ import os
 import py_compile
 import sys
 import tempfile
+import time
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from src.adaptive_runtime import AdaptiveTrainingRuntime
 from src.kaggle_benchmark import TASK_DEFAULTS, _run_batch_stages
 from src.kaggle_datasets import (
     COCODetectionRealDataset,
@@ -215,17 +217,102 @@ def _test_batch_accounting_regression() -> None:
         cache.clear()
 
 
+def _test_adaptive_runtime_wrapper() -> None:
+    """End-to-end unit test for the public AdaptiveTrainingRuntime wrapper (Layers 1-3 + resume)."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        ckpt_path = os.path.join(tmpdir, "state.json")
+
+        def parse_meta(sample_id: int) -> dict:
+            return {"id": sample_id, "tag": "ok"}
+
+        def heavy_stage(sample_id: int, ctx: dict) -> bytearray:
+            assert "parse_meta" in ctx
+            time.sleep(0.012)  # ~24ms per 2-sample batch -> clearly above 8ms & 6% thresholds
+            return bytearray(64 * 1024)
+
+        def random_aug(sample_id: int, ctx: dict) -> int:
+            return len(ctx["heavy_stage"]) + sample_id
+
+        def save_fn(path: str, meta: dict) -> None:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(meta, f)
+
+        def load_fn(path: str) -> dict:
+            with open(path, "r", encoding="utf-8") as f:
+                return json.load(f)
+
+        with AdaptiveTrainingRuntime(
+            cache_budget_mb=10.0,
+            cache_tier="disk",
+            ckpt_path=ckpt_path,
+            expected_mtbf_s=60.0,
+            warmup_steps=1,
+            profile_warmup_steps=3,
+            min_relative_share=0.06,
+            min_absolute_ms=8.0,
+        ) as rt:
+            rt.register_stage("parse_meta", parse_meta, reusable=True, required_by_model=False)
+            rt.register_stage("heavy_stage", heavy_stage, reusable=True, required_by_model=True)
+            rt.register_stage("random_aug", random_aug, reusable=False, required_by_model=True)
+
+            resumed_init, state_init = rt.resume_if_exists(load_fn)
+            assert not resumed_init and state_init is None
+
+            total_epochs = 2
+            steps_per_epoch = 6
+            batch_size = 2
+            dataset_n = steps_per_epoch * batch_size
+
+            for ep in range(total_epochs):
+                for st in range(steps_per_epoch):
+                    batch_ids = [st * batch_size + j for j in range(batch_size)]
+                    items = rt.prepare_batch(batch_ids, total_dataset_size=dataset_n)
+                    assert len(items) == batch_size
+                    rt.after_step(
+                        epoch_idx=ep,
+                        step_in_epoch=st,
+                        total_epochs=total_epochs,
+                        steps_per_epoch=steps_per_epoch,
+                        model_compute_s=0.020,
+                        save_fn=save_fn,
+                        connect_s=0.15 if st == 0 else 0.0,
+                    )
+
+            summary = rt.summary()
+            assert summary["selected_stages"] == ["heavy_stage"], summary
+            dec_map = {d["stage_name"]: d for d in summary["decisions"]}
+            assert not dec_map["parse_meta"]["accepted"], dec_map["parse_meta"]
+            assert not dec_map["random_aug"]["accepted"] and dec_map["random_aug"]["reason"] == "non_reusable"
+            assert dec_map["heavy_stage"]["accepted"]
+            assert summary["spike_steps_filtered"] >= 2, summary
+            assert summary["cache_stats"]["evictions"] == 0, summary
+            assert summary["cache_stats"]["hits"] > 0, summary
+            assert summary["num_checkpoints"] >= 1, summary
+            assert os.path.exists(ckpt_path)
+
+        # Verify clean state restoration on a fresh runtime instance
+        with AdaptiveTrainingRuntime(cache_budget_mb=10.0, ckpt_path=ckpt_path) as rt_resume:
+            resumed, restored = rt_resume.resume_if_exists(load_fn)
+            assert resumed and isinstance(restored, dict)
+            assert restored["global_step"] == total_epochs * steps_per_epoch
+            assert restored["selected_stages"] == ["heavy_stage"]
+            assert rt_resume.summary()["num_resumes"] == 1
+
+
 def main() -> None:
-    # 1. Syntax-compile every Python file under src/
+    # 1. Syntax-compile every Python file under src/ and examples/
     src_dir = os.path.join(PROJECT_ROOT, "src")
     py_files = [
         os.path.join(src_dir, fn)
         for fn in sorted(os.listdir(src_dir))
         if fn.endswith(".py")
     ]
+    demo_path = os.path.join(PROJECT_ROOT, "examples", "custom_pipeline_demo.py")
+    if os.path.exists(demo_path):
+        py_files.append(demo_path)
     for path in py_files:
         py_compile.compile(path, doraise=True)
-    print(f"[1/5] py_compile passed for all {len(py_files)} Python files in src/.")
+    print(f"[1/6] py_compile passed for all {len(py_files)} Python files in src/ & examples/.")
 
     # 2. Unit-test BoundedStageCache across memory & disk tiers (LRU eviction + restart persistence)
     for tier in ("memory", "disk"):
@@ -256,15 +343,15 @@ def main() -> None:
             assert hit1_after and hit3_after, f"Expected k1 and k3 retained on tier={tier}"
             cache.clear()
             assert cache.stats()["entries"] == 0
-    print("[2/5] BoundedStageCache LRU eviction & capacity invariants passed (memory + disk).")
+    print("[2/6] BoundedStageCache LRU eviction & capacity invariants passed (memory + disk).")
 
     # 3. Unit-test auto_find_dataset_dir (depth-4 Kaggle layout + legacy) & dataset parsers
     _test_auto_discovery_and_loaders()
-    print("[3/5] Kaggle dataset depth-4 auto-discovery & multi-layout parsers passed.")
+    print("[3/6] Kaggle dataset depth-4 auto-discovery & multi-layout parsers passed.")
 
     # 4. Regression test: Epoch-0 rollback cache-hit accounting & downstream producer skipping
     _test_batch_accounting_regression()
-    print("[4/5] Batch accounting rollback regression & downstream producer-skip checks passed.")
+    print("[4/6] Batch accounting rollback regression & downstream producer-skip checks passed.")
 
     # 5. Validate all 4 Kaggle .ipynb notebooks (nbformat v4, repo URL, run_live, calibrated flags)
     nb_dir = os.path.join(PROJECT_ROOT, "notebooks")
@@ -294,7 +381,11 @@ def main() -> None:
         assert f"'--cache-budget-mb', '{bud_mb}'" in joined
         assert f"'--mtbf-s', '{mtbf}'" in joined
         assert "--smoke-test" in joined
-    print(f"[5/5] Validated all {len(expected_nbs)} Kaggle notebooks (nbformat v4 + streaming + calibrated).")
+    print(f"[5/6] Validated all {len(expected_nbs)} Kaggle notebooks (nbformat v4 + streaming + calibrated).")
+
+    # 6. End-to-end test of framework-agnostic public wrapper AdaptiveTrainingRuntime
+    _test_adaptive_runtime_wrapper()
+    print("[6/6] Public wrapper AdaptiveTrainingRuntime (Layers 1-3 + atomic resume) passed.")
     print("ALL KAGGLE COMPONENT CHECKS PASSED SUCCESSFULLY.")
 
 

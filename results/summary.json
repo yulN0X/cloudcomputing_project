@@ -1,0 +1,2070 @@
+{
+  "tasks": {
+    "object_detection": "Object Detection (Pascal VOC 2012)",
+    "semantic_segmentation": "Semantic Segmentation (Pascal VOC 2012)",
+    "audio_transcription": "Audio Transcription / ASR (LibriSpeech)",
+    "tabular_generalization": "Tabular Sequence Pipeline (Generalization Probe)"
+  },
+  "primary": {
+    "moderate": {
+      "object_detection": {
+        "epoch_no_cache": {
+          "total_completion_s": {
+            "mean": 286.207,
+            "std": 36.588
+          },
+          "connect_init_s": {
+            "mean": 17.814,
+            "std": 0.422
+          },
+          "steady_compute_s": {
+            "mean": 188.275,
+            "std": 0.209
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 17.788,
+            "std": 0.72
+          },
+          "recovery_replay_s": {
+            "mean": 62.33,
+            "std": 36.529
+          },
+          "num_checkpoints": {
+            "mean": 8.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 4.0,
+            "std": 2.108
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 150.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 455.0,
+          "cached_stages": []
+        },
+        "static_young_no_cache": {
+          "total_completion_s": {
+            "mean": 285.269,
+            "std": 21.935
+          },
+          "connect_init_s": {
+            "mean": 17.352,
+            "std": 0.408
+          },
+          "steady_compute_s": {
+            "mean": 188.297,
+            "std": 0.229
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 37.447,
+            "std": 0.503
+          },
+          "recovery_replay_s": {
+            "mean": 42.173,
+            "std": 21.823
+          },
+          "num_checkpoints": {
+            "mean": 17.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 4.1,
+            "std": 2.025
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 71.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 455.0,
+          "cached_stages": []
+        },
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 243.155,
+            "std": 16.605
+          },
+          "connect_init_s": {
+            "mean": 17.347,
+            "std": 0.608
+          },
+          "steady_compute_s": {
+            "mean": 128.85,
+            "std": 0.663
+          },
+          "cache_io_s": {
+            "mean": 22.287,
+            "std": 0.059
+          },
+          "checkpoint_write_s": {
+            "mean": 37.255,
+            "std": 0.58
+          },
+          "recovery_replay_s": {
+            "mean": 37.416,
+            "std": 16.852
+          },
+          "num_checkpoints": {
+            "mean": 17.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 3.6,
+            "std": 1.955
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 71.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 455.0,
+          "cache_budget_mb": 455.0,
+          "cached_stages": [
+            "annotation_parse",
+            "bbox_geom_augment",
+            "image_decode_resize",
+            "lr_log_update"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 215.019,
+            "std": 22.806
+          },
+          "connect_init_s": {
+            "mean": 17.426,
+            "std": 0.8
+          },
+          "steady_compute_s": {
+            "mean": 118.297,
+            "std": 0.192
+          },
+          "cache_io_s": {
+            "mean": 16.021,
+            "std": 0.047
+          },
+          "checkpoint_write_s": {
+            "mean": 24.957,
+            "std": 3.73
+          },
+          "recovery_replay_s": {
+            "mean": 38.317,
+            "std": 19.45
+          },
+          "num_checkpoints": {
+            "mean": 11.4,
+            "std": 1.713
+          },
+          "num_failures": {
+            "mean": 3.3,
+            "std": 1.889
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 125.0,
+            "std": 9.899
+          },
+          "cache_used_mb": 450.0,
+          "cache_budget_mb": 455.0,
+          "cached_stages": [
+            "bbox_geom_augment",
+            "image_decode_resize"
+          ],
+          "reduction_vs_epoch_pct": 24.87,
+          "reduction_vs_static_young_pct": 24.63,
+          "reduction_vs_naive_cache_pct": 11.57
+        }
+      },
+      "semantic_segmentation": {
+        "epoch_no_cache": {
+          "total_completion_s": {
+            "mean": 398.935,
+            "std": 73.1
+          },
+          "connect_init_s": {
+            "mean": 19.345,
+            "std": 0.848
+          },
+          "steady_compute_s": {
+            "mean": 221.877,
+            "std": 0.439
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 21.066,
+            "std": 0.744
+          },
+          "recovery_replay_s": {
+            "mean": 136.648,
+            "std": 73.432
+          },
+          "num_checkpoints": {
+            "mean": 8.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 8.1,
+            "std": 4.28
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 140.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 550.0,
+          "cached_stages": []
+        },
+        "static_young_no_cache": {
+          "total_completion_s": {
+            "mean": 381.297,
+            "std": 51.009
+          },
+          "connect_init_s": {
+            "mean": 19.819,
+            "std": 0.836
+          },
+          "steady_compute_s": {
+            "mean": 221.652,
+            "std": 0.459
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 50.552,
+            "std": 1.011
+          },
+          "recovery_replay_s": {
+            "mean": 89.273,
+            "std": 51.602
+          },
+          "num_checkpoints": {
+            "mean": 19.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 8.0,
+            "std": 4.216
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 60.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 550.0,
+          "cached_stages": []
+        },
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 313.189,
+            "std": 23.483
+          },
+          "connect_init_s": {
+            "mean": 19.701,
+            "std": 0.682
+          },
+          "steady_compute_s": {
+            "mean": 156.131,
+            "std": 0.513
+          },
+          "cache_io_s": {
+            "mean": 24.239,
+            "std": 0.059
+          },
+          "checkpoint_write_s": {
+            "mean": 50.149,
+            "std": 0.743
+          },
+          "recovery_replay_s": {
+            "mean": 62.969,
+            "std": 24.399
+          },
+          "num_checkpoints": {
+            "mean": 19.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 6.2,
+            "std": 2.251
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 60.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 550.0,
+          "cache_budget_mb": 550.0,
+          "cached_stages": [
+            "batch_iou_log",
+            "class_id_remap",
+            "dense_spatial_augment",
+            "image_mask_decode_align"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 279.337,
+            "std": 34.141
+          },
+          "connect_init_s": {
+            "mean": 19.469,
+            "std": 0.567
+          },
+          "steady_compute_s": {
+            "mean": 146.301,
+            "std": 0.238
+          },
+          "cache_io_s": {
+            "mean": 17.6,
+            "std": 0.07
+          },
+          "checkpoint_write_s": {
+            "mean": 36.458,
+            "std": 4.412
+          },
+          "recovery_replay_s": {
+            "mean": 59.509,
+            "std": 31.855
+          },
+          "num_checkpoints": {
+            "mean": 13.6,
+            "std": 1.713
+          },
+          "num_failures": {
+            "mean": 5.4,
+            "std": 2.459
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 100.0,
+            "std": 8.537
+          },
+          "cache_used_mb": 540.0,
+          "cache_budget_mb": 550.0,
+          "cached_stages": [
+            "dense_spatial_augment",
+            "image_mask_decode_align"
+          ],
+          "reduction_vs_epoch_pct": 29.98,
+          "reduction_vs_static_young_pct": 26.74,
+          "reduction_vs_naive_cache_pct": 10.81
+        }
+      },
+      "audio_transcription": {
+        "epoch_no_cache": {
+          "total_completion_s": {
+            "mean": 439.627,
+            "std": 94.539
+          },
+          "connect_init_s": {
+            "mean": 15.483,
+            "std": 0.476
+          },
+          "steady_compute_s": {
+            "mean": 234.303,
+            "std": 0.27
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 19.597,
+            "std": 0.445
+          },
+          "recovery_replay_s": {
+            "mean": 170.244,
+            "std": 94.399
+          },
+          "num_checkpoints": {
+            "mean": 8.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 9.8,
+            "std": 5.138
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 160.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 425.0,
+          "cached_stages": []
+        },
+        "static_young_no_cache": {
+          "total_completion_s": {
+            "mean": 387.485,
+            "std": 38.819
+          },
+          "connect_init_s": {
+            "mean": 15.996,
+            "std": 0.479
+          },
+          "steady_compute_s": {
+            "mean": 234.356,
+            "std": 0.491
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 51.614,
+            "std": 0.741
+          },
+          "recovery_replay_s": {
+            "mean": 85.519,
+            "std": 38.332
+          },
+          "num_checkpoints": {
+            "mean": 21.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 8.6,
+            "std": 3.565
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 63.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 425.0,
+          "cached_stages": []
+        },
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 304.741,
+            "std": 27.429
+          },
+          "connect_init_s": {
+            "mean": 16.015,
+            "std": 0.572
+          },
+          "steady_compute_s": {
+            "mean": 147.888,
+            "std": 0.679
+          },
+          "cache_io_s": {
+            "mean": 22.449,
+            "std": 0.049
+          },
+          "checkpoint_write_s": {
+            "mean": 51.154,
+            "std": 1.077
+          },
+          "recovery_replay_s": {
+            "mean": 67.234,
+            "std": 27.033
+          },
+          "num_checkpoints": {
+            "mean": 21.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 7.2,
+            "std": 2.821
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 63.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 425.0,
+          "cache_budget_mb": 425.0,
+          "cached_stages": [
+            "audio_decode_resample",
+            "grad_norm_log",
+            "mel_spectrogram_extract",
+            "transcript_tokenize"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 269.115,
+            "std": 26.408
+          },
+          "connect_init_s": {
+            "mean": 15.839,
+            "std": 0.464
+          },
+          "steady_compute_s": {
+            "mean": 139.093,
+            "std": 0.144
+          },
+          "cache_io_s": {
+            "mean": 16.345,
+            "std": 0.059
+          },
+          "checkpoint_write_s": {
+            "mean": 36.348,
+            "std": 6.277
+          },
+          "recovery_replay_s": {
+            "mean": 61.489,
+            "std": 21.241
+          },
+          "num_checkpoints": {
+            "mean": 14.8,
+            "std": 2.573
+          },
+          "num_failures": {
+            "mean": 6.4,
+            "std": 2.413
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 113.9,
+            "std": 14.977
+          },
+          "cache_used_mb": 415.0,
+          "cache_budget_mb": 425.0,
+          "cached_stages": [
+            "audio_decode_resample",
+            "mel_spectrogram_extract"
+          ],
+          "reduction_vs_epoch_pct": 38.79,
+          "reduction_vs_static_young_pct": 30.55,
+          "reduction_vs_naive_cache_pct": 11.69
+        }
+      },
+      "tabular_generalization": {
+        "epoch_no_cache": {
+          "total_completion_s": {
+            "mean": 220.55,
+            "std": 37.389
+          },
+          "connect_init_s": {
+            "mean": 14.311,
+            "std": 0.281
+          },
+          "steady_compute_s": {
+            "mean": 132.024,
+            "std": 0.211
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 13.315,
+            "std": 0.388
+          },
+          "recovery_replay_s": {
+            "mean": 60.901,
+            "std": 37.363
+          },
+          "num_checkpoints": {
+            "mean": 8.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 5.1,
+            "std": 2.885
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 150.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 315.0,
+          "cached_stages": []
+        },
+        "static_young_no_cache": {
+          "total_completion_s": {
+            "mean": 213.26,
+            "std": 30.687
+          },
+          "connect_init_s": {
+            "mean": 14.517,
+            "std": 0.472
+          },
+          "steady_compute_s": {
+            "mean": 132.032,
+            "std": 0.246
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 23.088,
+            "std": 0.651
+          },
+          "recovery_replay_s": {
+            "mean": 43.624,
+            "std": 30.394
+          },
+          "num_checkpoints": {
+            "mean": 14.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 4.7,
+            "std": 2.71
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 89.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 315.0,
+          "cached_stages": []
+        },
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 158.851,
+            "std": 15.93
+          },
+          "connect_init_s": {
+            "mean": 14.141,
+            "std": 0.694
+          },
+          "steady_compute_s": {
+            "mean": 74.626,
+            "std": 0.365
+          },
+          "cache_io_s": {
+            "mean": 17.392,
+            "std": 0.035
+          },
+          "checkpoint_write_s": {
+            "mean": 23.403,
+            "std": 0.509
+          },
+          "recovery_replay_s": {
+            "mean": 29.289,
+            "std": 16.439
+          },
+          "num_checkpoints": {
+            "mean": 14.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 3.6,
+            "std": 1.897
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 89.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 315.0,
+          "cache_budget_mb": 315.0,
+          "cached_stages": [
+            "feature_cross_scale",
+            "metric_flush",
+            "missing_impute_window_agg",
+            "schema_cast_check"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 139.627,
+            "std": 17.989
+          },
+          "connect_init_s": {
+            "mean": 14.344,
+            "std": 0.542
+          },
+          "steady_compute_s": {
+            "mean": 68.467,
+            "std": 0.142
+          },
+          "cache_io_s": {
+            "mean": 12.166,
+            "std": 0.026
+          },
+          "checkpoint_write_s": {
+            "mean": 15.311,
+            "std": 1.028
+          },
+          "recovery_replay_s": {
+            "mean": 29.338,
+            "std": 17.534
+          },
+          "num_checkpoints": {
+            "mean": 9.5,
+            "std": 0.707
+          },
+          "num_failures": {
+            "mean": 3.4,
+            "std": 1.955
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 147.0,
+            "std": 8.807
+          },
+          "cache_used_mb": 305.0,
+          "cache_budget_mb": 315.0,
+          "cached_stages": [
+            "feature_cross_scale",
+            "missing_impute_window_agg"
+          ],
+          "reduction_vs_epoch_pct": 36.69,
+          "reduction_vs_static_young_pct": 34.53,
+          "reduction_vs_naive_cache_pct": 12.1
+        }
+      }
+    },
+    "high_preemption": {
+      "object_detection": {
+        "epoch_no_cache": {
+          "total_completion_s": {
+            "mean": 533.611,
+            "std": 110.585
+          },
+          "connect_init_s": {
+            "mean": 17.361,
+            "std": 0.604
+          },
+          "steady_compute_s": {
+            "mean": 188.326,
+            "std": 0.367
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 17.688,
+            "std": 0.467
+          },
+          "recovery_replay_s": {
+            "mean": 310.235,
+            "std": 110.207
+          },
+          "num_checkpoints": {
+            "mean": 8.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 20.0,
+            "std": 7.424
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 150.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 455.0,
+          "cached_stages": []
+        },
+        "static_young_no_cache": {
+          "total_completion_s": {
+            "mean": 387.602,
+            "std": 47.236
+          },
+          "connect_init_s": {
+            "mean": 17.615,
+            "std": 0.601
+          },
+          "steady_compute_s": {
+            "mean": 188.291,
+            "std": 0.318
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 37.395,
+            "std": 0.854
+          },
+          "recovery_replay_s": {
+            "mean": 144.3,
+            "std": 46.999
+          },
+          "num_checkpoints": {
+            "mean": 17.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 15.0,
+            "std": 4.19
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 71.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 455.0,
+          "cached_stages": []
+        },
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 313.591,
+            "std": 34.309
+          },
+          "connect_init_s": {
+            "mean": 17.586,
+            "std": 0.849
+          },
+          "steady_compute_s": {
+            "mean": 128.69,
+            "std": 0.872
+          },
+          "cache_io_s": {
+            "mean": 22.268,
+            "std": 0.078
+          },
+          "checkpoint_write_s": {
+            "mean": 36.915,
+            "std": 0.907
+          },
+          "recovery_replay_s": {
+            "mean": 108.132,
+            "std": 35.03
+          },
+          "num_checkpoints": {
+            "mean": 17.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 11.5,
+            "std": 3.206
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 71.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 455.0,
+          "cache_budget_mb": 455.0,
+          "cached_stages": [
+            "annotation_parse",
+            "bbox_geom_augment",
+            "image_decode_resize",
+            "lr_log_update"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 282.083,
+            "std": 36.574
+          },
+          "connect_init_s": {
+            "mean": 17.843,
+            "std": 0.664
+          },
+          "steady_compute_s": {
+            "mean": 118.303,
+            "std": 0.165
+          },
+          "cache_io_s": {
+            "mean": 16.066,
+            "std": 0.057
+          },
+          "checkpoint_write_s": {
+            "mean": 32.565,
+            "std": 5.571
+          },
+          "recovery_replay_s": {
+            "mean": 97.307,
+            "std": 34.631
+          },
+          "num_checkpoints": {
+            "mean": 14.8,
+            "std": 2.348
+          },
+          "num_failures": {
+            "mean": 10.1,
+            "std": 3.814
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 93.3,
+            "std": 18.649
+          },
+          "cache_used_mb": 450.0,
+          "cache_budget_mb": 455.0,
+          "cached_stages": [
+            "bbox_geom_augment",
+            "image_decode_resize"
+          ],
+          "reduction_vs_epoch_pct": 47.14,
+          "reduction_vs_static_young_pct": 27.22,
+          "reduction_vs_naive_cache_pct": 10.05
+        }
+      },
+      "semantic_segmentation": {
+        "epoch_no_cache": {
+          "total_completion_s": {
+            "mean": 740.327,
+            "std": 296.848
+          },
+          "connect_init_s": {
+            "mean": 19.623,
+            "std": 0.598
+          },
+          "steady_compute_s": {
+            "mean": 221.853,
+            "std": 0.309
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 21.17,
+            "std": 0.606
+          },
+          "recovery_replay_s": {
+            "mean": 477.68,
+            "std": 296.946
+          },
+          "num_checkpoints": {
+            "mean": 8.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 30.2,
+            "std": 17.422
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 140.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 550.0,
+          "cached_stages": []
+        },
+        "static_young_no_cache": {
+          "total_completion_s": {
+            "mean": 512.153,
+            "std": 90.644
+          },
+          "connect_init_s": {
+            "mean": 19.267,
+            "std": 0.715
+          },
+          "steady_compute_s": {
+            "mean": 221.901,
+            "std": 0.384
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 49.958,
+            "std": 0.91
+          },
+          "recovery_replay_s": {
+            "mean": 221.027,
+            "std": 90.056
+          },
+          "num_checkpoints": {
+            "mean": 19.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 20.3,
+            "std": 6.945
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 60.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 550.0,
+          "cached_stages": []
+        },
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 414.301,
+            "std": 65.898
+          },
+          "connect_init_s": {
+            "mean": 19.661,
+            "std": 0.768
+          },
+          "steady_compute_s": {
+            "mean": 156.419,
+            "std": 0.683
+          },
+          "cache_io_s": {
+            "mean": 24.256,
+            "std": 0.06
+          },
+          "checkpoint_write_s": {
+            "mean": 49.876,
+            "std": 0.842
+          },
+          "recovery_replay_s": {
+            "mean": 164.089,
+            "std": 65.556
+          },
+          "num_checkpoints": {
+            "mean": 19.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 16.7,
+            "std": 6.482
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 60.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 550.0,
+          "cache_budget_mb": 550.0,
+          "cached_stages": [
+            "batch_iou_log",
+            "class_id_remap",
+            "dense_spatial_augment",
+            "image_mask_decode_align"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 374.155,
+            "std": 47.888
+          },
+          "connect_init_s": {
+            "mean": 19.469,
+            "std": 0.814
+          },
+          "steady_compute_s": {
+            "mean": 146.23,
+            "std": 0.231
+          },
+          "cache_io_s": {
+            "mean": 17.587,
+            "std": 0.066
+          },
+          "checkpoint_write_s": {
+            "mean": 45.321,
+            "std": 10.899
+          },
+          "recovery_replay_s": {
+            "mean": 145.548,
+            "std": 39.56
+          },
+          "num_checkpoints": {
+            "mean": 17.1,
+            "std": 4.122
+          },
+          "num_failures": {
+            "mean": 14.3,
+            "std": 5.1
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 71.4,
+            "std": 10.977
+          },
+          "cache_used_mb": 540.0,
+          "cache_budget_mb": 550.0,
+          "cached_stages": [
+            "dense_spatial_augment",
+            "image_mask_decode_align"
+          ],
+          "reduction_vs_epoch_pct": 49.46,
+          "reduction_vs_static_young_pct": 26.94,
+          "reduction_vs_naive_cache_pct": 9.69
+        }
+      },
+      "audio_transcription": {
+        "epoch_no_cache": {
+          "total_completion_s": {
+            "mean": 754.953,
+            "std": 166.201
+          },
+          "connect_init_s": {
+            "mean": 15.762,
+            "std": 0.566
+          },
+          "steady_compute_s": {
+            "mean": 234.358,
+            "std": 0.298
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 19.795,
+            "std": 0.387
+          },
+          "recovery_replay_s": {
+            "mean": 485.038,
+            "std": 166.075
+          },
+          "num_checkpoints": {
+            "mean": 8.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 29.7,
+            "std": 9.068
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 160.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 425.0,
+          "cached_stages": []
+        },
+        "static_young_no_cache": {
+          "total_completion_s": {
+            "mean": 503.142,
+            "std": 43.709
+          },
+          "connect_init_s": {
+            "mean": 15.831,
+            "std": 0.831
+          },
+          "steady_compute_s": {
+            "mean": 234.473,
+            "std": 0.346
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 51.696,
+            "std": 0.912
+          },
+          "recovery_replay_s": {
+            "mean": 201.142,
+            "std": 43.467
+          },
+          "num_checkpoints": {
+            "mean": 21.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 20.4,
+            "std": 4.671
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 63.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 425.0,
+          "cached_stages": []
+        },
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 364.805,
+            "std": 47.957
+          },
+          "connect_init_s": {
+            "mean": 15.923,
+            "std": 0.571
+          },
+          "steady_compute_s": {
+            "mean": 147.657,
+            "std": 0.48
+          },
+          "cache_io_s": {
+            "mean": 22.445,
+            "std": 0.028
+          },
+          "checkpoint_write_s": {
+            "mean": 50.997,
+            "std": 1.014
+          },
+          "recovery_replay_s": {
+            "mean": 127.783,
+            "std": 48.151
+          },
+          "num_checkpoints": {
+            "mean": 21.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 14.8,
+            "std": 4.94
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 63.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 425.0,
+          "cache_budget_mb": 425.0,
+          "cached_stages": [
+            "audio_decode_resample",
+            "grad_norm_log",
+            "mel_spectrogram_extract",
+            "transcript_tokenize"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 340.064,
+            "std": 45.858
+          },
+          "connect_init_s": {
+            "mean": 15.799,
+            "std": 0.408
+          },
+          "steady_compute_s": {
+            "mean": 139.13,
+            "std": 0.242
+          },
+          "cache_io_s": {
+            "mean": 16.356,
+            "std": 0.057
+          },
+          "checkpoint_write_s": {
+            "mean": 43.587,
+            "std": 9.572
+          },
+          "recovery_replay_s": {
+            "mean": 125.193,
+            "std": 39.23
+          },
+          "num_checkpoints": {
+            "mean": 17.8,
+            "std": 4.022
+          },
+          "num_failures": {
+            "mean": 13.7,
+            "std": 5.143
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 83.9,
+            "std": 13.86
+          },
+          "cache_used_mb": 415.0,
+          "cache_budget_mb": 425.0,
+          "cached_stages": [
+            "audio_decode_resample",
+            "mel_spectrogram_extract"
+          ],
+          "reduction_vs_epoch_pct": 54.96,
+          "reduction_vs_static_young_pct": 32.41,
+          "reduction_vs_naive_cache_pct": 6.78
+        }
+      },
+      "tabular_generalization": {
+        "epoch_no_cache": {
+          "total_completion_s": {
+            "mean": 307.154,
+            "std": 68.355
+          },
+          "connect_init_s": {
+            "mean": 14.231,
+            "std": 0.53
+          },
+          "steady_compute_s": {
+            "mean": 132.016,
+            "std": 0.249
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 13.191,
+            "std": 0.445
+          },
+          "recovery_replay_s": {
+            "mean": 147.716,
+            "std": 68.294
+          },
+          "num_checkpoints": {
+            "mean": 8.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 12.5,
+            "std": 5.642
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 150.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 315.0,
+          "cached_stages": []
+        },
+        "static_young_no_cache": {
+          "total_completion_s": {
+            "mean": 263.358,
+            "std": 31.922
+          },
+          "connect_init_s": {
+            "mean": 14.334,
+            "std": 0.525
+          },
+          "steady_compute_s": {
+            "mean": 132.033,
+            "std": 0.202
+          },
+          "cache_io_s": {
+            "mean": 0.0,
+            "std": 0.0
+          },
+          "checkpoint_write_s": {
+            "mean": 23.168,
+            "std": 0.437
+          },
+          "recovery_replay_s": {
+            "mean": 93.824,
+            "std": 32.094
+          },
+          "num_checkpoints": {
+            "mean": 14.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 10.4,
+            "std": 3.893
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 89.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 0,
+          "cache_budget_mb": 315.0,
+          "cached_stages": []
+        },
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 182.988,
+            "std": 24.407
+          },
+          "connect_init_s": {
+            "mean": 14.225,
+            "std": 0.47
+          },
+          "steady_compute_s": {
+            "mean": 74.619,
+            "std": 0.375
+          },
+          "cache_io_s": {
+            "mean": 17.391,
+            "std": 0.027
+          },
+          "checkpoint_write_s": {
+            "mean": 23.137,
+            "std": 0.258
+          },
+          "recovery_replay_s": {
+            "mean": 53.616,
+            "std": 24.245
+          },
+          "num_checkpoints": {
+            "mean": 14.0,
+            "std": 0.0
+          },
+          "num_failures": {
+            "mean": 6.9,
+            "std": 2.961
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 89.0,
+            "std": 0.0
+          },
+          "cache_used_mb": 315.0,
+          "cache_budget_mb": 315.0,
+          "cached_stages": [
+            "feature_cross_scale",
+            "metric_flush",
+            "missing_impute_window_agg",
+            "schema_cast_check"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 167.114,
+            "std": 22.633
+          },
+          "connect_init_s": {
+            "mean": 14.386,
+            "std": 0.455
+          },
+          "steady_compute_s": {
+            "mean": 68.502,
+            "std": 0.205
+          },
+          "cache_io_s": {
+            "mean": 12.187,
+            "std": 0.039
+          },
+          "checkpoint_write_s": {
+            "mean": 17.748,
+            "std": 2.2
+          },
+          "recovery_replay_s": {
+            "mean": 54.291,
+            "std": 21.145
+          },
+          "num_checkpoints": {
+            "mean": 10.8,
+            "std": 1.398
+          },
+          "num_failures": {
+            "mean": 6.4,
+            "std": 2.757
+          },
+          "final_ckpt_interval_steps": {
+            "mean": 133.2,
+            "std": 14.921
+          },
+          "cache_used_mb": 305.0,
+          "cache_budget_mb": 315.0,
+          "cached_stages": [
+            "feature_cross_scale",
+            "missing_impute_window_agg"
+          ],
+          "reduction_vs_epoch_pct": 45.59,
+          "reduction_vs_static_young_pct": 36.54,
+          "reduction_vs_naive_cache_pct": 8.67
+        }
+      }
+    }
+  },
+  "ablation_high_preemption": {
+    "object_detection": {
+      "dynamic_stage_aware": {
+        "total_completion_s": {
+          "mean": 282.083,
+          "std": 36.574
+        },
+        "recovery_replay_s": {
+          "mean": 97.307,
+          "std": 34.631
+        },
+        "checkpoint_write_s": {
+          "mean": 32.565,
+          "std": 5.571
+        },
+        "cache_io_s": {
+          "mean": 16.066,
+          "std": 0.057
+        }
+      },
+      "ablation_no_warmup_isolator": {
+        "total_completion_s": {
+          "mean": 323.196,
+          "std": 29.617
+        },
+        "recovery_replay_s": {
+          "mean": 118.201,
+          "std": 27.517
+        },
+        "checkpoint_write_s": {
+          "mean": 37.53,
+          "std": 5.873
+        },
+        "cache_io_s": {
+          "mean": 13.174,
+          "std": 0.946
+        }
+      },
+      "ablation_no_fast_filter": {
+        "total_completion_s": {
+          "mean": 282.083,
+          "std": 36.574
+        },
+        "recovery_replay_s": {
+          "mean": 97.307,
+          "std": 34.631
+        },
+        "checkpoint_write_s": {
+          "mean": 32.565,
+          "std": 5.571
+        },
+        "cache_io_s": {
+          "mean": 16.066,
+          "std": 0.057
+        }
+      },
+      "ablation_static_ckpt_interval": {
+        "total_completion_s": {
+          "mean": 271.3,
+          "std": 28.827
+        },
+        "recovery_replay_s": {
+          "mean": 81.837,
+          "std": 28.692
+        },
+        "checkpoint_write_s": {
+          "mean": 37.353,
+          "std": 0.751
+        },
+        "cache_io_s": {
+          "mean": 16.066,
+          "std": 0.057
+        }
+      }
+    },
+    "semantic_segmentation": {
+      "dynamic_stage_aware": {
+        "total_completion_s": {
+          "mean": 374.155,
+          "std": 47.888
+        },
+        "recovery_replay_s": {
+          "mean": 145.548,
+          "std": 39.56
+        },
+        "checkpoint_write_s": {
+          "mean": 45.321,
+          "std": 10.899
+        },
+        "cache_io_s": {
+          "mean": 17.587,
+          "std": 0.066
+        }
+      },
+      "ablation_no_warmup_isolator": {
+        "total_completion_s": {
+          "mean": 416.665,
+          "std": 42.969
+        },
+        "recovery_replay_s": {
+          "mean": 163.184,
+          "std": 32.536
+        },
+        "checkpoint_write_s": {
+          "mean": 52.559,
+          "std": 12.391
+        },
+        "cache_io_s": {
+          "mean": 14.434,
+          "std": 1.104
+        }
+      },
+      "ablation_no_fast_filter": {
+        "total_completion_s": {
+          "mean": 374.155,
+          "std": 47.888
+        },
+        "recovery_replay_s": {
+          "mean": 145.548,
+          "std": 39.56
+        },
+        "checkpoint_write_s": {
+          "mean": 45.321,
+          "std": 10.899
+        },
+        "cache_io_s": {
+          "mean": 17.587,
+          "std": 0.066
+        }
+      },
+      "ablation_static_ckpt_interval": {
+        "total_completion_s": {
+          "mean": 369.711,
+          "std": 54.936
+        },
+        "recovery_replay_s": {
+          "mean": 135.668,
+          "std": 54.929
+        },
+        "checkpoint_write_s": {
+          "mean": 50.451,
+          "std": 0.649
+        },
+        "cache_io_s": {
+          "mean": 17.587,
+          "std": 0.066
+        }
+      }
+    },
+    "audio_transcription": {
+      "dynamic_stage_aware": {
+        "total_completion_s": {
+          "mean": 340.064,
+          "std": 45.858
+        },
+        "recovery_replay_s": {
+          "mean": 125.193,
+          "std": 39.23
+        },
+        "checkpoint_write_s": {
+          "mean": 43.587,
+          "std": 9.572
+        },
+        "cache_io_s": {
+          "mean": 16.356,
+          "std": 0.057
+        }
+      },
+      "ablation_no_warmup_isolator": {
+        "total_completion_s": {
+          "mean": 362.471,
+          "std": 68.237
+        },
+        "recovery_replay_s": {
+          "mean": 130.896,
+          "std": 45.917
+        },
+        "checkpoint_write_s": {
+          "mean": 48.828,
+          "std": 10.739
+        },
+        "cache_io_s": {
+          "mean": 16.146,
+          "std": 1.25
+        }
+      },
+      "ablation_no_fast_filter": {
+        "total_completion_s": {
+          "mean": 341.095,
+          "std": 45.221
+        },
+        "recovery_replay_s": {
+          "mean": 126.09,
+          "std": 38.454
+        },
+        "checkpoint_write_s": {
+          "mean": 43.755,
+          "std": 9.677
+        },
+        "cache_io_s": {
+          "mean": 16.37,
+          "std": 0.057
+        }
+      },
+      "ablation_static_ckpt_interval": {
+        "total_completion_s": {
+          "mean": 343.186,
+          "std": 46.588
+        },
+        "recovery_replay_s": {
+          "mean": 120.337,
+          "std": 46.744
+        },
+        "checkpoint_write_s": {
+          "mean": 51.452,
+          "std": 0.875
+        },
+        "cache_io_s": {
+          "mean": 16.367,
+          "std": 0.054
+        }
+      }
+    },
+    "tabular_generalization": {
+      "dynamic_stage_aware": {
+        "total_completion_s": {
+          "mean": 167.114,
+          "std": 22.633
+        },
+        "recovery_replay_s": {
+          "mean": 54.291,
+          "std": 21.145
+        },
+        "checkpoint_write_s": {
+          "mean": 17.748,
+          "std": 2.2
+        },
+        "cache_io_s": {
+          "mean": 12.187,
+          "std": 0.039
+        }
+      },
+      "ablation_no_warmup_isolator": {
+        "total_completion_s": {
+          "mean": 181.963,
+          "std": 32.262
+        },
+        "recovery_replay_s": {
+          "mean": 56.522,
+          "std": 26.294
+        },
+        "checkpoint_write_s": {
+          "mean": 21.461,
+          "std": 3.435
+        },
+        "cache_io_s": {
+          "mean": 11.122,
+          "std": 0.746
+        }
+      },
+      "ablation_no_fast_filter": {
+        "total_completion_s": {
+          "mean": 167.114,
+          "std": 22.633
+        },
+        "recovery_replay_s": {
+          "mean": 54.291,
+          "std": 21.145
+        },
+        "checkpoint_write_s": {
+          "mean": 17.748,
+          "std": 2.2
+        },
+        "cache_io_s": {
+          "mean": 12.187,
+          "std": 0.039
+        }
+      },
+      "ablation_static_ckpt_interval": {
+        "total_completion_s": {
+          "mean": 169.576,
+          "std": 20.215
+        },
+        "recovery_replay_s": {
+          "mean": 51.068,
+          "std": 20.042
+        },
+        "checkpoint_write_s": {
+          "mean": 23.358,
+          "std": 0.806
+        },
+        "cache_io_s": {
+          "mean": 12.195,
+          "std": 0.041
+        }
+      }
+    }
+  },
+  "budget_sensitivity_moderate": {
+    "object_detection": {
+      "tight": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 321.57,
+            "std": 39.102
+          },
+          "cache_used_mb": 280.0,
+          "cache_budget_mb": 280.0,
+          "cached_stages": [
+            "annotation_parse",
+            "bbox_geom_augment",
+            "image_decode_resize",
+            "lr_log_update"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 235.114,
+            "std": 23.344
+          },
+          "cache_used_mb": 260.0,
+          "cache_budget_mb": 280.0,
+          "cached_stages": [
+            "image_decode_resize"
+          ]
+        }
+      },
+      "medium": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 243.155,
+            "std": 16.605
+          },
+          "cache_used_mb": 455.0,
+          "cache_budget_mb": 455.0,
+          "cached_stages": [
+            "annotation_parse",
+            "bbox_geom_augment",
+            "image_decode_resize",
+            "lr_log_update"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 215.019,
+            "std": 22.806
+          },
+          "cache_used_mb": 450.0,
+          "cache_budget_mb": 455.0,
+          "cached_stages": [
+            "bbox_geom_augment",
+            "image_decode_resize"
+          ]
+        }
+      },
+      "generous": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 221.02,
+            "std": 11.348
+          },
+          "cache_used_mb": 490.0,
+          "cache_budget_mb": 800.0,
+          "cached_stages": [
+            "annotation_parse",
+            "bbox_geom_augment",
+            "image_decode_resize",
+            "lr_log_update"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 215.019,
+            "std": 22.806
+          },
+          "cache_used_mb": 450.0,
+          "cache_budget_mb": 800.0,
+          "cached_stages": [
+            "bbox_geom_augment",
+            "image_decode_resize"
+          ]
+        }
+      }
+    },
+    "semantic_segmentation": {
+      "tight": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 423.886,
+            "std": 47.259
+          },
+          "cache_used_mb": 340.0,
+          "cache_budget_mb": 340.0,
+          "cached_stages": [
+            "batch_iou_log",
+            "class_id_remap",
+            "dense_spatial_augment",
+            "image_mask_decode_align"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 316.912,
+            "std": 33.077
+          },
+          "cache_used_mb": 310.0,
+          "cache_budget_mb": 340.0,
+          "cached_stages": [
+            "image_mask_decode_align"
+          ]
+        }
+      },
+      "medium": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 313.189,
+            "std": 23.483
+          },
+          "cache_used_mb": 550.0,
+          "cache_budget_mb": 550.0,
+          "cached_stages": [
+            "batch_iou_log",
+            "class_id_remap",
+            "dense_spatial_augment",
+            "image_mask_decode_align"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 279.337,
+            "std": 34.141
+          },
+          "cache_used_mb": 540.0,
+          "cache_budget_mb": 550.0,
+          "cached_stages": [
+            "dense_spatial_augment",
+            "image_mask_decode_align"
+          ]
+        }
+      },
+      "generous": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 288.481,
+            "std": 22.052
+          },
+          "cache_used_mb": 590.0,
+          "cache_budget_mb": 950.0,
+          "cached_stages": [
+            "batch_iou_log",
+            "class_id_remap",
+            "dense_spatial_augment",
+            "image_mask_decode_align"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 279.337,
+            "std": 34.141
+          },
+          "cache_used_mb": 540.0,
+          "cache_budget_mb": 950.0,
+          "cached_stages": [
+            "dense_spatial_augment",
+            "image_mask_decode_align"
+          ]
+        }
+      }
+    },
+    "audio_transcription": {
+      "tight": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 433.99,
+            "std": 54.429
+          },
+          "cache_used_mb": 240.0,
+          "cache_budget_mb": 240.0,
+          "cached_stages": [
+            "audio_decode_resample",
+            "grad_norm_log",
+            "mel_spectrogram_extract",
+            "transcript_tokenize"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 318.727,
+            "std": 34.413
+          },
+          "cache_used_mb": 175.0,
+          "cache_budget_mb": 240.0,
+          "cached_stages": [
+            "mel_spectrogram_extract"
+          ]
+        }
+      },
+      "medium": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 304.741,
+            "std": 27.429
+          },
+          "cache_used_mb": 425.0,
+          "cache_budget_mb": 425.0,
+          "cached_stages": [
+            "audio_decode_resample",
+            "grad_norm_log",
+            "mel_spectrogram_extract",
+            "transcript_tokenize"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 269.115,
+            "std": 26.408
+          },
+          "cache_used_mb": 415.0,
+          "cache_budget_mb": 425.0,
+          "cached_stages": [
+            "audio_decode_resample",
+            "mel_spectrogram_extract"
+          ]
+        }
+      },
+      "generous": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 293.227,
+            "std": 29.177
+          },
+          "cache_used_mb": 445.0,
+          "cache_budget_mb": 760.0,
+          "cached_stages": [
+            "audio_decode_resample",
+            "grad_norm_log",
+            "mel_spectrogram_extract",
+            "transcript_tokenize"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 269.115,
+            "std": 26.408
+          },
+          "cache_used_mb": 415.0,
+          "cache_budget_mb": 760.0,
+          "cached_stages": [
+            "audio_decode_resample",
+            "mel_spectrogram_extract"
+          ]
+        }
+      }
+    },
+    "tabular_generalization": {
+      "tight": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 239.81,
+            "std": 26.637
+          },
+          "cache_used_mb": 200.0,
+          "cache_budget_mb": 200.0,
+          "cached_stages": [
+            "feature_cross_scale",
+            "metric_flush",
+            "missing_impute_window_agg",
+            "schema_cast_check"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 164.124,
+            "std": 19.907
+          },
+          "cache_used_mb": 165.0,
+          "cache_budget_mb": 200.0,
+          "cached_stages": [
+            "missing_impute_window_agg"
+          ]
+        }
+      },
+      "medium": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 158.851,
+            "std": 15.93
+          },
+          "cache_used_mb": 315.0,
+          "cache_budget_mb": 315.0,
+          "cached_stages": [
+            "feature_cross_scale",
+            "metric_flush",
+            "missing_impute_window_agg",
+            "schema_cast_check"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 139.627,
+            "std": 17.989
+          },
+          "cache_used_mb": 305.0,
+          "cache_budget_mb": 315.0,
+          "cached_stages": [
+            "feature_cross_scale",
+            "missing_impute_window_agg"
+          ]
+        }
+      },
+      "generous": {
+        "naive_cache_all": {
+          "total_completion_s": {
+            "mean": 151.002,
+            "std": 14.336
+          },
+          "cache_used_mb": 331.0,
+          "cache_budget_mb": 600.0,
+          "cached_stages": [
+            "feature_cross_scale",
+            "metric_flush",
+            "missing_impute_window_agg",
+            "schema_cast_check"
+          ]
+        },
+        "dynamic_stage_aware": {
+          "total_completion_s": {
+            "mean": 139.627,
+            "std": 17.989
+          },
+          "cache_used_mb": 305.0,
+          "cache_budget_mb": 600.0,
+          "cached_stages": [
+            "feature_cross_scale",
+            "missing_impute_window_agg"
+          ]
+        }
+      }
+    }
+  }
+}

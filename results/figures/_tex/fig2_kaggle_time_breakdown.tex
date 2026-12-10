@@ -1,0 +1,98 @@
+\documentclass[border=8pt]{standalone}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\usetikzlibrary{calc}
+\pgfplotsset{compat=1.18}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{cComp}{HTML}{2563EB}
+\definecolor{cCIO}{HTML}{F59E0B}
+\definecolor{cCkpt}{HTML}{8B5CF6}
+\definecolor{cRec}{HTML}{DC2626}
+\definecolor{cDyn}{HTML}{0F766E}
+\begin{document}
+\begin{tikzpicture}
+\begin{groupplot}[
+    group style={
+        group size=2 by 2,
+        horizontal sep=1.7cm,
+        vertical sep=2.1cm,
+    },
+    width=7.2cm,
+    height=4.7cm,
+    ymin=0,
+    xmin=0.4,
+    xmax=3.6,
+    xtick={1,2,3},
+    xticklabels={Epoch, Naive-All, \textbf{Dynamic}},
+    xticklabel style={font=\footnotesize},
+    yticklabel style={font=\footnotesize},
+    ylabel style={font=\small},
+    title style={font=\small, yshift=-2pt},
+    ymajorgrids=true,
+    grid style={dashed, gray!30},
+    legend columns=4,
+    legend style={font=\footnotesize, draw=gray!50, /tikz/every even column/.append style={column sep=0.35cm}},
+]
+\nextgroupplot[
+    ybar stacked,
+    bar width=26pt,
+    title={\textbf{(a) Object Detection (MS COCO 2017)}},
+    ymax=469.0,
+    ylabel={Time Breakdown (s)},
+    legend to name=breakdownleg,
+]
+\addplot+[fill=cComp, draw=cComp!85!black] coordinates {(1,275.67) (2,264.43) (3,265.33)};
+\addplot+[fill=cCIO,  draw=cCIO!85!black]  coordinates {(1,0.00) (2,2.38) (3,1.51)};
+\addplot+[fill=cCkpt, draw=cCkpt!85!black] coordinates {(1,7.54) (2,22.80) (3,28.56)};
+\addplot+[fill=cRec,  draw=cRec!85!black]  coordinates {(1,114.28) (2,20.42) (3,14.13)};
+\node[anchor=south, font=\scriptsize, text=black!85] at (axis cs:1,397.49) {397s};
+\node[anchor=south, font=\scriptsize, text=black!85] at (axis cs:2,310.02) {310s};
+\node[anchor=south, font=\scriptsize\bfseries, text=cDyn!90!black] at (axis cs:3,309.52) {309s};
+\legend{Steady Compute, Cache I/O, Checkpoint Write, Recovery Replay}
+\nextgroupplot[
+    ybar stacked,
+    bar width=26pt,
+    title={\textbf{(b) Semantic Segmentation (Cityscapes)}},
+    ymax=1348.3,
+    ylabel={},
+]
+\addplot+[fill=cComp, draw=cComp!85!black] coordinates {(1,673.01) (2,577.30) (3,320.57)};
+\addplot+[fill=cCIO,  draw=cCIO!85!black]  coordinates {(1,0.00) (2,4.85) (3,1.14)};
+\addplot+[fill=cCkpt, draw=cCkpt!85!black] coordinates {(1,9.91) (2,70.49) (3,42.01)};
+\addplot+[fill=cRec,  draw=cRec!85!black]  coordinates {(1,459.68) (2,48.39) (3,36.69)};
+\node[anchor=south, font=\scriptsize, text=black!85] at (axis cs:1,1142.61) {1143s};
+\node[anchor=south, font=\scriptsize, text=black!85] at (axis cs:2,701.03) {700s};
+\node[anchor=south, font=\scriptsize\bfseries, text=cDyn!90!black] at (axis cs:3,400.41) {400s};
+\nextgroupplot[
+    ybar stacked,
+    bar width=26pt,
+    title={\textbf{(c) Audio ASR (LibriSpeech)}},
+    ymax=270.1,
+    ylabel={Time Breakdown (s)},
+]
+\addplot+[fill=cComp, draw=cComp!85!black] coordinates {(1,169.17) (2,146.11) (3,112.08)};
+\addplot+[fill=cCIO,  draw=cCIO!85!black]  coordinates {(1,0.00) (2,9.25) (3,3.14)};
+\addplot+[fill=cCkpt, draw=cCkpt!85!black] coordinates {(1,9.98) (2,21.20) (3,17.90)};
+\addplot+[fill=cRec,  draw=cRec!85!black]  coordinates {(1,49.73) (2,11.86) (3,7.62)};
+\node[anchor=south, font=\scriptsize, text=black!85] at (axis cs:1,228.88) {229s};
+\node[anchor=south, font=\scriptsize, text=black!85] at (axis cs:2,188.42) {188s};
+\node[anchor=south, font=\scriptsize\bfseries, text=cDyn!90!black] at (axis cs:3,140.74) {140s};
+\nextgroupplot[
+    ybar stacked,
+    bar width=26pt,
+    title={\textbf{(d) Video Action (UCF101)}},
+    ymax=389.5,
+    ylabel={},
+]
+\addplot+[fill=cComp, draw=cComp!85!black] coordinates {(1,285.56) (2,254.95) (3,269.83)};
+\addplot+[fill=cCIO,  draw=cCIO!85!black]  coordinates {(1,0.00) (2,31.95) (3,0.00)};
+\addplot+[fill=cCkpt, draw=cCkpt!85!black] coordinates {(1,5.26) (2,18.16) (3,19.83)};
+\addplot+[fill=cRec,  draw=cRec!85!black]  coordinates {(1,35.09) (2,25.01) (3,19.28)};
+\node[anchor=south, font=\scriptsize, text=black!85] at (axis cs:1,325.90) {326s};
+\node[anchor=south, font=\scriptsize, text=black!85] at (axis cs:2,330.07) {330s};
+\node[anchor=south, font=\scriptsize\bfseries, text=cDyn!90!black] at (axis cs:3,308.94) {309s};
+\end{groupplot}
+\node[anchor=south, yshift=0.55cm] at ($(group c1r1.north)!0.5!(group c2r1.north)$) {\pgfplotslegendfromname{breakdownleg}};
+\end{tikzpicture}
+\end{document}
