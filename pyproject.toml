@@ -10,9 +10,9 @@ readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 authors = [
-    { name = "Fauzul Azim Gustiar", email = "panjul@gmail.com" },
-    { name = "Rahardian Putra", email = "patrud@gmail.com" },
-    { name = "Rafi Satrio Pratama", email = "rafs@gmail.com" },
+    { name = "Fauzul Azim Gustiar", email = "fauzul2772@gmail.com" },
+    { name = "Rahardian Putra", email = "uta.mob2@gmail.com" },
+    { name = "Rafi Satrio Pratama", email = "rafisatriopratama22@gmail.com" },
     { name = "Arya Avani Az Azhar", email = "aryavnzh10@gmail.com" },
 ]
 keywords = [
