@@ -1,12 +1,15 @@
-# Core discrete-event simulation and optimization engine (--mode simulate)
-# requires Python >= 3.10 standard library only (zero external packages).
+# Core 3-layer optimization engine, AdaptiveTrainingRuntime wrapper,
+# discrete-event simulator (--mode simulate), and custom demo (--mode demo)
+# require Python >= 3.10 standard library ONLY (zero external packages).
 
 # Optional dependencies for real GPU/Kaggle PyTorch benchmark execution
-# (already pre-installed in Kaggle GPU Notebooks):
-torch>=2.4.0
-torchvision>=0.19.0
-torchaudio>=2.4.0
-transformers>=4.44.0
-Pillow>=10.0.0
+# (synced with pyproject.toml [project.optional-dependencies].torch):
+torch>=2.2.0
+torchvision>=0.17.0
+torchaudio>=2.2.0
+transformers>=4.40.0
 opencv-python-headless>=4.9.0
+soundfile>=0.12.1
+Pillow>=10.0.0
+numpy>=1.26.0
 matplotlib>=3.8.0

@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+title: "Dynamic Stage-Aware Caching and Checkpointing for Preemptible Cloud Machine Learning Training"
+message: "If you use this software or benchmark results in your work, please cite it as below."
+type: software
+version: "1.0.0"
+date-released: "2026-12-10"
+license: MIT
+repository-code: "https://github.com/yulN0X/cloudcomputing_project"
+authors:
+  - family-names: "Gustiar"
+    given-names: "Fauzul Azim"
+    email: "panjul@gmail.com"
+    affiliation: "Department of Statistics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia"
+  - family-names: "Putra"
+    given-names: "Rahardian"
+    email: "patrud@gmail.com"
+    affiliation: "Department of Statistics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia"
+  - family-names: "Pratama"
+    given-names: "Rafi Satrio"
+    email: "rafs@gmail.com"
+    affiliation: "Department of Statistics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia"
+  - family-names: "Azhar"
+    given-names: "Arya Avani Az"
+    email: "aryavnzh10@gmail.com"
+    affiliation: "Department of Statistics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia"
+keywords:
+  - checkpointing
+  - selective stage caching
+  - dynamic programming
+  - fault tolerance
+  - preemptible cloud machine learning

@@ -5,15 +5,37 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "adaptive-ml-checkpoint"
 version = "1.0.0"
-description = "Task-agnostic 3-layer selective stage caching and dynamic checkpointing for cloud ML training."
+description = "Task- and framework-agnostic 3-layer selective stage caching and dynamic checkpointing for preemptible cloud ML training."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
 authors = [
-    { name = "Fauzul Azim Gustiar" },
-    { name = "Rahardian Putra" },
-    { name = "Rafi Satrio Pratama" },
+    { name = "Fauzul Azim Gustiar", email = "panjul@gmail.com" },
+    { name = "Rahardian Putra", email = "patrud@gmail.com" },
+    { name = "Rafi Satrio Pratama", email = "rafs@gmail.com" },
     { name = "Arya Avani Az Azhar", email = "aryavnzh10@gmail.com" },
+]
+keywords = [
+    "checkpointing",
+    "fault-tolerance",
+    "cloud-computing",
+    "selective-caching",
+    "dynamic-programming",
+    "machine-learning",
+    "preemptible-gpus",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: System :: Distributed Computing",
 ]
 dependencies = []
 
@@ -29,6 +51,14 @@ torch = [
     "numpy>=1.26.0",
     "matplotlib>=3.8.0",
 ]
+
+[project.scripts]
+adaptive-ckpt = "src.run_experiments:main"
+
+[project.urls]
+Homepage = "https://github.com/yulN0X/cloudcomputing_project"
+Repository = "https://github.com/yulN0X/cloudcomputing_project"
+Issues = "https://github.com/yulN0X/cloudcomputing_project/issues"
 
 [tool.setuptools]
 packages = ["src"]

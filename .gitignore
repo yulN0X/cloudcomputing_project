@@ -44,6 +44,10 @@ paper/*.fdb_latexmk
 .env
 kaggle.json
 
+# Local guides, Overleaf manuscript artifacts, and raw downloads
 PENJELASAN_TAHAPAN.md
 KAGGLE_GUIDE.md
 PEMAHAMAN_PROYEK.md
+results/figures/_tex/
+results kaggle/
+paper/
